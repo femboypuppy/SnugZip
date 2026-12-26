@@ -26,7 +26,12 @@ $had7Zip = Test-Path "$env:ProgramFiles\7-Zip\7z.exe"
 $before = (Get-OriginalState) -join "`n"
 $defaults = (Get-Defaults) -join ' '
 
-$p = Start-Process -PassThru -Wait $Setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`""
+$p = Start-Process -PassThru $Setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`""
+if (-not $p.WaitForExit(5 * 60 * 1000)) {
+  Get-Content $log -Tail 40
+  Get-Process | Where-Object Name -match 'SnugZip|powershell|setup' | Format-Table Id, Name, MainWindowTitle, StartTime | Out-String
+  throw 'setup did not end in 5 minutes'
+}
 if ($p.ExitCode) { Get-Content $log; throw "setup: $($p.ExitCode)" }
 try {
   Assert (Test-Path "$dir\SnugZip.exe") 'installed'

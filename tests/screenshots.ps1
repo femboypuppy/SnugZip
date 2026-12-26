@@ -8,8 +8,6 @@ public static class Shot {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
-  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   // The part of light pixels in the lightest band of the window, and its position. Text gives about 0.2,
   // a light menu bar, header or row of buttons gives more than 0.4.
@@ -42,20 +40,24 @@ Remove-Item -ErrorAction Ignore "$data\backup.*"
 & "$Dir\7z.exe" a "$data\backup.zip" "$data\Notes" | Out-Null
 
 $lightParts = @()
-function Save($Name, $Width = 1000, $Height = 660) {
+function Save($Name, $Hwnd) {
   Start-Sleep -Milliseconds 900
-  $b = New-Object System.Drawing.Bitmap 1000, 700
+  $r = New-Object Shot+RECT
+  if (-not [Shot]::GetWindowRect($Hwnd, [ref]$r)) { throw "no window for $Name" }
+  $b = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
   $g = [System.Drawing.Graphics]::FromImage($b)
-  $g.CopyFromScreen(0, 0, 0, 0, $b.Size)
+  $g.CopyFromScreen($r.L, $r.T, 0, 0, $b.Size)
   $b.Save("$Out\$Name.png")
+  $top = 0
+  $light = [Shot]::LightestBand($b, $b.Width, $b.Height, [ref]$top)
+  '{0}: {1:P0} light at y={2}' -f $Name, $light, $top | Out-Host
+  # proves that the picture shows the window, and that the measurement works
+  if ($Name -like 'light*' -and $light -lt 0.8) { throw "$Name is not light" }
   if ($Name -like 'dark*') {
-    $top = 0
-    $light = [Shot]::LightestBand($b, [Math]::Min($Width, 1000), [Math]::Min($Height, 700), [ref]$top)
-    '{0}: {1:P0} light at y={2}' -f $Name, $light, $top | Out-Host
     if ($light -gt 0.35) {
       $script:lightParts += $Name
       for ($y = [Math]::Max($top - 16, 0); $y -lt $top + 24; $y += 3) {
-        "  y=$y " + ((8, 100, 200, 300, 500, 700, 900 | ForEach-Object { "x=$_ " + $b.GetPixel($_, $y).Name }) -join '  ') | Out-Host
+        "  y=$y " + ((20, 100, 200, 300, 500 | Where-Object { $_ -lt $b.Width } | ForEach-Object { "x=$_ " + $b.GetPixel($_, $y).Name }) -join '  ') | Out-Host
       }
     }
   }
@@ -70,15 +72,14 @@ foreach ($theme in 'light', 'dark') {
   $p = Start-Process -PassThru "$Dir\SnugZip.exe" "`"$data\backup.7z`""
   for ($i = 0; $i -lt 40 -and -not $p.MainWindowHandle; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
   $h = $p.MainWindowHandle
-  [Shot]::MoveWindow($h, 0, 0, 1000, 660, $true) | Out-Null
   [Shot]::SetForegroundWindow($h) | Out-Null
-  Save "$theme-1-main"
-  Send '%t'; Save "$theme-2-menu"; Send '{ESC}{ESC}'
-  Send '%t'; Send 'o'; Save "$theme-3-appearance"
-  Send '^{PGDN}'; Save "$theme-4-associations"
-  Send '^{PGDN}'; Save "$theme-5-contextmenu"
+  Save "$theme-1-main" $h
+  Send '%t'; Save "$theme-2-menu" $h; Send '{ESC}{ESC}'
+  Send '%t'; Send 'o'; Save "$theme-3-appearance" $h
+  Send '^{PGDN}'; Save "$theme-4-associations" $h
+  Send '^{PGDN}'; Save "$theme-5-contextmenu" $h
   Send '{ESC}'
-  Send '%h'; Send 'a'; Save "$theme-6-about"
+  Send '%h'; Send 'a'; Save "$theme-6-about" $h
   Send '{ESC}'
   $p.CloseMainWindow() | Out-Null
   if (-not $p.WaitForExit(5000)) { $p.Kill() }
@@ -87,11 +88,7 @@ foreach ($theme in 'light', 'dark') {
   Start-Sleep 2
   $p.Refresh()
   if ($p.MainWindowHandle) { [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
-  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $r = New-Object Shot+RECT
-  [Shot]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-  [Shot]::MoveWindow($p.MainWindowHandle, 0, 0, $r.R - $r.L, $r.B - $r.T, $true) | Out-Null
-  Save "$theme-7-add" ($r.R - $r.L) ($r.B - $r.T)
+  Save "$theme-7-add" $p.MainWindowHandle
   $p.Kill()
 }
 Remove-Item -Recurse -Force $data
