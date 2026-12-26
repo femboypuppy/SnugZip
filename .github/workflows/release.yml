@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: SnugZip-*
+          path: release
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^#define SNUG_VERSION "\(.*\)"/\1/p' CPP/7zip/UI/SnugZip/SnugZip.h)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag is $TAG, but SNUG_VERSION is $version"
+            exit 1
+          fi
+          git archive --format=zip --prefix="SnugZip-$version/" -o "release/SnugZip-$version-source.zip" HEAD
+          (cd release && sha256sum SnugZip-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          awk -v v="$version" '/^## /{p = index($0, "[" v "]")} p' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$TAG" --verify-tag --title "SnugZip $version" --notes-file notes.md release/*

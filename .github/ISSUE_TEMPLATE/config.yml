@@ -1,0 +1,7 @@
+contact_links:
+  - name: Security problem
+    url: https://github.com/femboypuppy/SnugZip/security/advisories/new
+    about: Please report vulnerabilities privately.
+  - name: Problem with an archive format or compression
+    url: https://sourceforge.net/p/sevenzip/_list/tickets
+    about: If the official 7-Zip has the same problem, report it to 7-Zip.

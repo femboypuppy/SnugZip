@@ -1,0 +1,11 @@
+/dist/
+/screenshots/
+# nmake output
+/CPP/7zip/**/x64/
+/CPP/7zip/**/x86/
+/CPP/7zip/**/arm64/
+/CPP/7zip/**/o/
+*.obj
+*.pch
+*.res
+__pycache__/

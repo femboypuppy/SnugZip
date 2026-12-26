@@ -1,0 +1,20 @@
+# Changelog
+
+SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
+
+## [1.0.0]
+
+First version, based on 7-Zip 26.06.
+
+### Added
+- Dark and light theme for all windows. By default it follows Windows.
+- New toolbar, address bar, application icon and file type icons, sharp at any display scale.
+- Settings window with a navigation list, and an Appearance page.
+- Units for the Size and Packed Size columns: automatic, bytes, KB, MB, GB or TB, separately for each column.
+- SnugZip in the first level of the Windows 11 context menu (installer only).
+- "Opens with" column in File associations, and a link to the default apps of Windows.
+- Installer and portable ZIP for x64 and ARM64.
+
+### Changed
+- When you remove a file association, SnugZip restores the program that had it before.
+- SnugZip has its own names, folder, settings, file types and context menu. It works next to an installed 7-Zip.
