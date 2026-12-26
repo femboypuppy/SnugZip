@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 0
       - name: Size units
         run: |
-          g++ -std=c++11 -Wall -Wextra -Werror -o size_units tests/size_units_test.cpp CPP/7zip/UI/SnugZip/SizeUnits.cpp
+          g++ -std=c++11 -Wall -Wextra -Werror -o size_units tests/size_units_test.cpp
           ./size_units
       - name: Changed upstream files have a dated notice
         run: |

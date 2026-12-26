@@ -1,14 +1,22 @@
 // Resource IDs of the SnugZip layer. Upstream uses IDs below 13000.
 
 #define IDI_SNUG_ADD      14000
+#define IDI_SNUG_ADD_DARK 14001
 #define IDI_SNUG_EXTRACT  14002
+#define IDI_SNUG_EXTRACT_DARK 14003
 #define IDI_SNUG_TEST     14004
+#define IDI_SNUG_TEST_DARK 14005
 #define IDI_SNUG_COPY     14006
+#define IDI_SNUG_COPY_DARK 14007
 #define IDI_SNUG_MOVE     14008
+#define IDI_SNUG_MOVE_DARK 14009
 #define IDI_SNUG_DELETE   14010
+#define IDI_SNUG_DELETE_DARK 14011
 #define IDI_SNUG_INFO     14012
+#define IDI_SNUG_INFO_DARK 14013
 #define IDI_SNUG_UP       14014
-// (ID + 1) is the icon for the dark theme
+#define IDI_SNUG_UP_DARK 14015
+// the code uses (ID + 1) for the dark theme
 
 #define IDD_SNUG_SETTINGS      14100
 #define IDC_SNUG_NAV           14101
