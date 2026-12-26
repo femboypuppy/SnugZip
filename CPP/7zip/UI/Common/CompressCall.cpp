@@ -1,4 +1,5 @@
 // CompressCall.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -19,6 +20,8 @@
 
 #include "../FileManager/RegistryUtils.h"
 
+#include "../SnugZip/SnugZip.h"
+
 #include "CompressCall.h"
 
 using namespace NWindows;
@@ -31,7 +34,7 @@ using namespace NWindows;
 #define MY_TRY_FINISH_VOID } \
   catch(...) { ErrorMessageHRESULT(E_FAIL); }
 
-#define k7zGui  "7zG.exe"
+#define k7zGui  SNUG_EXE_GUI
 
 // 21.07 : we can disable wildcard
 // #define ISWITCH_NO_WILDCARD_POSTFIX "w-"
@@ -57,7 +60,7 @@ UString GetQuotedString(const UString &s)
 
 static void ErrorMessage(LPCWSTR message)
 {
-  MessageBoxW(g_HWND, message, L"7-Zip", MB_ICONERROR | MB_OK);
+  MessageBoxW(g_HWND, message, L"SnugZip", MB_ICONERROR | MB_OK);
 }
 
 static void ErrorMessageHRESULT(HRESULT res, LPCWSTR s = NULL)

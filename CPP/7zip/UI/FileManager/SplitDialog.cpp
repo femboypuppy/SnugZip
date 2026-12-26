@@ -1,4 +1,5 @@
 // SplitDialog.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -107,7 +108,7 @@ void CSplitDialog::OnOK()
   volumeString.Trim();
   if (!ParseVolumeSizes(volumeString, VolumeSizes) || VolumeSizes.Size() == 0)
   {
-    ::MessageBoxW(*this, LangString(IDS_INCORRECT_VOLUME_SIZE), L"7-Zip", MB_ICONERROR);
+    ::MessageBoxW(*this, LangString(IDS_INCORRECT_VOLUME_SIZE), L"SnugZip", MB_ICONERROR);
     return;
   }
   CModalDialog::OnOK();

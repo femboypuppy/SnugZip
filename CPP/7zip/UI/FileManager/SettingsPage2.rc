@@ -1,11 +1,12 @@
 // #define g1xs 60
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 // #include "MemDialogRes.h"
 
 #define save_y 144
 #define spin_y (save_y + 12)
 #define spin_x_size 50
 
-CAPTION "Settings"
+CAPTION "File manager"
 BEGIN
   MY_CONTROL_CHECKBOX ( "Show "".."" item",      IDX_SETTINGS_SHOW_DOTS,            m,  8, xc)
   MY_CONTROL_CHECKBOX ( "Show real file &icons", IDX_SETTINGS_SHOW_REAL_FILE_ICONS, m, 22, xc)

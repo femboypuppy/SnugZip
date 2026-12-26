@@ -1,4 +1,5 @@
 // RegistryAssociations.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -24,9 +25,12 @@ static const TCHAR * const kDefaultIconKeyName = TEXT("DefaultIcon");
 static const TCHAR * const kShellKeyName = TEXT("shell");
 static const TCHAR * const kOpenKeyName = TEXT("open");
 static const TCHAR * const kCommandKeyName = TEXT("command");
-static const char * const k7zipPrefix = "7-Zip.";
+static const char * const k7zipPrefix = "SnugZip.";
 
-static CSysString GetExtProgramKeyName(const CSysString &ext)
+// the program that was associated before SnugZip. It's a value in the ".ext" key
+static const TCHAR * const kPreviousValueName = TEXT("SnugZip.Previous");
+
+CSysString GetProgId(const CSysString &ext)
 {
   return CSysString(k7zipPrefix) + ext;
 }
@@ -90,62 +94,79 @@ bool CShellExtInfo::IsIt7Zip() const
   return ProgramKey.IsPrefixedBy_Ascii_NoCase(k7zipPrefix);
 }
 
+void DeleteKeyIfEmpty(HKEY hkey, const CSysString &path)
+{
+  DWORD numKeys = 1, numValues = 1;
+  {
+    CKey key;
+    if (key.Open(hkey, path, KEY_READ) != ERROR_SUCCESS)
+      return;
+    if (::RegQueryInfoKey(key, NULL, NULL, NULL, &numKeys, NULL, NULL, &numValues, NULL, NULL, NULL, NULL) != ERROR_SUCCESS)
+      return;
+  }
+  if (numKeys == 0 && numValues == 0)
+    ::RegDeleteKey(hkey, path);
+}
+
 LONG DeleteShellExtensionInfo(HKEY hkey, const CSysString &ext)
 {
   // NSynchronization::CCriticalSectionLock lock(g_CriticalSection);
-  CKey rootKey;
-  rootKey.Attach(hkey);
-  LONG res = rootKey.RecurseDeleteKey(GetExtKeyPath(hkey, ext));
-  // then we delete only 7-Zip.* key.
-  rootKey.RecurseDeleteKey(GetFullKeyPath(hkey, GetExtProgramKeyName(ext)));
-  rootKey.Detach();
+  const CSysString extPath = GetExtKeyPath(hkey, ext);
+  LONG res;
+  {
+    CKey extKey;
+    res = extKey.Open(hkey, extPath, KEY_READ | KEY_WRITE);
+    if (res == ERROR_FILE_NOT_FOUND)
+      return ERROR_SUCCESS;
+    if (res != ERROR_SUCCESS)
+      return res;
+
+    CSysString previous;
+    CShellExtInfo info;
+    info.ReadFromRegistry(hkey, ext);
+    if (info.IsIt7Zip())
+      extKey.QueryValue(kPreviousValueName, previous);
+    // other programs can store another values in that key. So we don't delete the whole key.
+    if (previous.IsEmpty())
+      res = extKey.DeleteValue((LPCTSTR)NULL);
+    else
+      res = extKey.SetValue((LPCTSTR)NULL, (LPCTSTR)previous);
+    if (res == ERROR_FILE_NOT_FOUND)
+      res = ERROR_SUCCESS;
+    if (res == ERROR_SUCCESS)
+      extKey.DeleteValue(kPreviousValueName);
+  }
+  DeleteKeyIfEmpty(hkey, extPath);
+
+  // The installed version registers its keys in HKEY_LOCAL_MACHINE for the "Default apps" settings.
+  if (hkey != HKEY_LOCAL_MACHINE)
+  {
+    CKey rootKey;
+    rootKey.Attach(hkey);
+    rootKey.RecurseDeleteKey(GetFullKeyPath(hkey, GetProgId(ext)));
+    rootKey.Detach();
+  }
   return res;
 }
 
-LONG AddShellExtensionInfo(HKEY hkey,
-    const CSysString &ext,
+LONG CreateProgId(HKEY hkey,
+    const CSysString &progId,
     const UString &programTitle,
     const UString &programOpenCommand,
-    const UString &iconPath, int iconIndex
-    // , const void *shellNewData, int shellNewDataSize
-    )
+    const UString &iconPath, int iconIndex)
 {
-  LONG res = 0;
-  DeleteShellExtensionInfo(hkey, ext);
-  // NSynchronization::CCriticalSectionLock lock(g_CriticalSection);
-  CSysString programKeyName;
-  {
-    CSysString ext2 (ext);
-    if (iconIndex < 0)
-      ext2 = "*";
-    programKeyName = GetExtProgramKeyName(ext2);
-  }
-  {
-    CKey extKey;
-    res = extKey.Create(hkey, GetExtKeyPath(hkey, ext));
-    extKey.SetValue(NULL, programKeyName);
-    /*
-    if (shellNewData != NULL)
-    {
-      CKey shellNewKey;
-      shellNewKey.Create(extKey, kShellNewKeyName);
-      shellNewKey.SetValue(kShellNewDataValueName, shellNewData, shellNewDataSize);
-    }
-    */
-  }
   CKey programKey;
-  programKey.Create(hkey, GetFullKeyPath(hkey, programKeyName));
+  LONG res = programKey.Create(hkey, GetFullKeyPath(hkey, progId));
+  if (res != ERROR_SUCCESS)
+    return res;
   programKey.SetValue(NULL, programTitle);
   {
     CKey iconKey;
     UString iconPathFull = iconPath;
     if (iconIndex < 0)
       iconIndex = 0;
-    // if (iconIndex >= 0)
-    {
-      iconPathFull.Add_Char(',');
-      iconPathFull.Add_UInt32((UInt32)iconIndex);
-    }
+    iconPathFull.Add_Char(',');
+    iconPathFull.Add_UInt32((UInt32)iconIndex);
     iconKey.Create(programKey, kDefaultIconKeyName);
     iconKey.SetValue(NULL, iconPathFull);
   }
@@ -159,9 +180,36 @@ LONG AddShellExtensionInfo(HKEY hkey,
   openKey.SetValue(NULL, TEXT(""));
   
   CKey commandKey;
-  commandKey.Create(openKey, kCommandKeyName);
-  commandKey.SetValue(NULL, programOpenCommand);
+  res = commandKey.Create(openKey, kCommandKeyName);
+  if (res == ERROR_SUCCESS)
+    res = commandKey.SetValue(NULL, programOpenCommand);
   return res;
+}
+
+LONG AddShellExtensionInfo(HKEY hkey,
+    const CSysString &ext,
+    const UString &programTitle,
+    const UString &programOpenCommand,
+    const UString &iconPath, int iconIndex
+    // , const void *shellNewData, int shellNewDataSize
+    )
+{
+  // NSynchronization::CCriticalSectionLock lock(g_CriticalSection);
+  CShellExtInfo old;
+  old.ReadFromRegistry(hkey, ext);
+
+  const CSysString progId = GetProgId(ext);
+  LONG res = CreateProgId(hkey, progId, programTitle, programOpenCommand, iconPath, iconIndex);
+  if (res != ERROR_SUCCESS)
+    return res;
+
+  CKey extKey;
+  res = extKey.Create(hkey, GetExtKeyPath(hkey, ext));
+  if (res != ERROR_SUCCESS)
+    return res;
+  if (!old.ProgramKey.IsEmpty() && !old.IsIt7Zip())
+    extKey.SetValue(kPreviousValueName, (LPCTSTR)old.ProgramKey);
+  return extKey.SetValue((LPCTSTR)NULL, (LPCTSTR)progId);
 }
 
 }

@@ -1,0 +1,73 @@
+#include "resource.h"
+#include "../../GuiCommon.rc"
+
+IDI_SNUG_ADD          ICON "../../UI/SnugZip/Icons/AddLight.ico"
+IDI_SNUG_ADD + 1      ICON "../../UI/SnugZip/Icons/AddDark.ico"
+IDI_SNUG_EXTRACT      ICON "../../UI/SnugZip/Icons/ExtractLight.ico"
+IDI_SNUG_EXTRACT + 1  ICON "../../UI/SnugZip/Icons/ExtractDark.ico"
+IDI_SNUG_TEST         ICON "../../UI/SnugZip/Icons/TestLight.ico"
+IDI_SNUG_TEST + 1     ICON "../../UI/SnugZip/Icons/TestDark.ico"
+IDI_SNUG_COPY         ICON "../../UI/SnugZip/Icons/CopyLight.ico"
+IDI_SNUG_COPY + 1     ICON "../../UI/SnugZip/Icons/CopyDark.ico"
+IDI_SNUG_MOVE         ICON "../../UI/SnugZip/Icons/MoveLight.ico"
+IDI_SNUG_MOVE + 1     ICON "../../UI/SnugZip/Icons/MoveDark.ico"
+IDI_SNUG_DELETE       ICON "../../UI/SnugZip/Icons/DeleteLight.ico"
+IDI_SNUG_DELETE + 1   ICON "../../UI/SnugZip/Icons/DeleteDark.ico"
+IDI_SNUG_INFO         ICON "../../UI/SnugZip/Icons/InfoLight.ico"
+IDI_SNUG_INFO + 1     ICON "../../UI/SnugZip/Icons/InfoDark.ico"
+IDI_SNUG_UP           ICON "../../UI/SnugZip/Icons/UpLight.ico"
+IDI_SNUG_UP + 1       ICON "../../UI/SnugZip/Icons/UpDark.ico"
+
+#define navX 104
+#define pageX (m + navX + m)
+#define pageXS (OPTIONS_PAGE_XC_SIZE + 2 * m)
+#define pageYS (OPTIONS_PAGE_YC_SIZE + 2 * m)
+#define titleY 18
+#define sheetXS (pageX + pageXS + m)
+#define sheetYS (m + titleY + pageYS + m + bys + m)
+
+IDD_SNUG_SETTINGS DIALOGEX 0, 0, sheetXS, sheetYS
+STYLE DS_MODALFRAME | DS_CENTER | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_CONTROLPARENT
+CAPTION "Options"
+FONT 9, "Segoe UI"
+BEGIN
+  LISTBOX       IDC_SNUG_NAV, m, m, navX, (sheetYS - 3 * m - bys),
+                LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_TABSTOP | NOT WS_BORDER
+  LTEXT         "", IDT_SNUG_TITLE, pageX + m, m, pageXS - m, titleY, SS_NOPREFIX | SS_CENTERIMAGE
+  LTEXT         "", IDC_SNUG_PAGE, pageX, m + titleY, pageXS, pageYS, NOT WS_VISIBLE
+  DEFPUSHBUTTON "OK",     IDOK,          sheetXS - 4 * (m + bxs), sheetYS - m - bys, bxs, bys
+  PUSHBUTTON    "Cancel", IDCANCEL,      sheetXS - 3 * (m + bxs), sheetYS - m - bys, bxs, bys
+  PUSHBUTTON    "&Apply", IDB_SNUG_APPLY, sheetXS - 2 * (m + bxs), sheetYS - m - bys, bxs, bys, WS_DISABLED
+  PUSHBUTTON    "Help",   IDHELP,        sheetXS - 1 * (m + bxs), sheetYS - m - bys, bxs, bys
+END
+
+#undef xc
+#undef yc
+#define xc OPTIONS_PAGE_XC_SIZE
+#define yc OPTIONS_PAGE_YC_SIZE
+#define comboX 150
+
+IDD_SNUG_APPEARANCE  MY_PAGE
+CAPTION "Appearance"
+BEGIN
+  LTEXT    "&Theme:", IDT_SNUG_THEME, m, 10, comboX - 2 * m, 8
+  COMBOBOX IDC_SNUG_THEME, comboX, 8, 150, 80, MY_COMBO
+  LTEXT    "Show ""&Size"" in:", IDT_SNUG_SIZE, m, 40, comboX - 2 * m, 8
+  COMBOBOX IDC_SNUG_SIZE, comboX, 38, 150, 120, MY_COMBO
+  LTEXT    "Show ""&Packed Size"" in:", IDT_SNUG_PACKSIZE, m, 60, comboX - 2 * m, 8
+  COMBOBOX IDC_SNUG_PACKSIZE, comboX, 58, 150, 120, MY_COMBO
+  LTEXT    "1 KB is 1024 bytes. Sorting, the status bar and Properties always use the exact number of bytes.",
+           IDT_SNUG_SIZE_NOTE, m, 80, xc, 24
+END
+
+STRINGTABLE
+BEGIN
+  IDS_SNUG_THEME_SYSTEM  "Use Windows setting"
+  IDS_SNUG_THEME_LIGHT   "Light"
+  IDS_SNUG_THEME_DARK    "Dark"
+  IDS_SNUG_UNIT_BYTES    "Bytes"
+  IDS_SNUG_UNIT_AUTO     "Automatic (KB, MB, GB)"
+  IDS_SNUG_OPENS_WITH    "Opens with"
+  IDS_SNUG_MODERN_FAILED "Windows could not change the Windows 11 context menu."
+END

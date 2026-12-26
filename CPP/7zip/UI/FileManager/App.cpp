@@ -1,4 +1,5 @@
 // App.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -16,6 +17,10 @@
 #include "Windows/PropVariant.h"
 #include "Windows/Thread.h"
 */
+
+#include "../SnugZip/SnugSettings.h"
+#include "../SnugZip/Theme.h"
+#include "../SnugZip/resource.h"
 
 #include "App.h"
 #include "CopyDialog.h"
@@ -77,7 +82,16 @@ void CApp::SetListSettings()
 
   ShowSystemMenu = st.ShowSystemMenu;
 
-  DWORD extendedStyle = LVS_EX_HEADERDRAGDROP;
+  {
+    NSnug::CSnugSettings snug;
+    snug.Load();
+    SizeUnit = snug.SizeUnit;
+    PackSizeUnit = snug.PackSizeUnit;
+    wchar_t s[8];
+    DecimalPoint = ::GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SDECIMAL, s, Z7_ARRAY_SIZE(s)) > 1 ? s[0] : L'.';
+  }
+
+  DWORD extendedStyle = LVS_EX_HEADERDRAGDROP | LVS_EX_DOUBLEBUFFER;
   if (st.FullRow)
     extendedStyle |= LVS_EX_FULLROWSELECT;
   if (st.ShowGrid)
@@ -141,6 +155,11 @@ HRESULT CApp::CreateOnePanel(unsigned panelIndex, const UString &mainPath, const
 }
 
 
+static int GetToolbarIconSize(bool largeButtons)
+{
+  return NSnug::Scale(largeButtons ? 32 : 20);
+}
+
 static void CreateToolbar(HWND parent,
     NControl::CImageList &imageList,
     NControl::CToolBar &toolBar,
@@ -152,31 +171,27 @@ static void CreateToolbar(HWND parent,
       | TBSTYLE_FLAT
       | TBSTYLE_TOOLTIPS
       | TBSTYLE_WRAPABLE
+      | (largeButtons ? 0 : TBSTYLE_LIST) // the text is at the right of small icons
+      | CCS_NODIVIDER
       // | TBSTYLE_AUTOSIZE
       // | CCS_NORESIZE
-      #ifdef UNDER_CE
-      | CCS_NODIVIDER
-      | CCS_NOPARENTALIGN
-      #endif
       ,0,0,0,0, parent, NULL, g_hInstance, NULL));
 
   // TB_BUTTONSTRUCTSIZE message, which is required for
   // backward compatibility.
   toolBar.ButtonStructSize();
 
-  imageList.Create(
-      largeButtons ? 48: 24,
-      largeButtons ? 36: 24,
-      ILC_MASK | ILC_COLOR32, 0, 0);
+  const int size = GetToolbarIconSize(largeButtons);
+  imageList.Create(size, size, ILC_MASK | ILC_COLOR32, 0, 8);
   toolBar.SetImageList(0, imageList);
+  toolBar.SendMsg(TB_SETPADDING, 0, MAKELPARAM(NSnug::Scale(16), NSnug::Scale(14)));
 }
 
 
 struct CButtonInfo
 {
   int CommandID;
-  UINT BitmapResID;
-  UINT Bitmap2ResID;
+  UINT IconResID;
   UINT StringResID;
 
   UString GetText() const { return LangString(StringResID); }
@@ -184,17 +199,17 @@ struct CButtonInfo
 
 static const CButtonInfo g_StandardButtons[] =
 {
-  { IDM_COPY_TO,    IDB_COPY,   IDB_COPY2,   IDS_BUTTON_COPY },
-  { IDM_MOVE_TO,    IDB_MOVE,   IDB_MOVE2,   IDS_BUTTON_MOVE },
-  { IDM_DELETE,     IDB_DELETE, IDB_DELETE2, IDS_BUTTON_DELETE } ,
-  { IDM_PROPERTIES, IDB_INFO,   IDB_INFO2,   IDS_BUTTON_INFO }
+  { IDM_COPY_TO,    IDI_SNUG_COPY,   IDS_BUTTON_COPY },
+  { IDM_MOVE_TO,    IDI_SNUG_MOVE,   IDS_BUTTON_MOVE },
+  { IDM_DELETE,     IDI_SNUG_DELETE, IDS_BUTTON_DELETE } ,
+  { IDM_PROPERTIES, IDI_SNUG_INFO,   IDS_BUTTON_INFO }
 };
 
 static const CButtonInfo g_ArchiveButtons[] =
 {
-  { kMenuCmdID_Toolbar_Add,     IDB_ADD,     IDB_ADD2,     IDS_ADD },
-  { kMenuCmdID_Toolbar_Extract, IDB_EXTRACT, IDB_EXTRACT2, IDS_EXTRACT },
-  { kMenuCmdID_Toolbar_Test,    IDB_TEST,    IDB_TEST2,    IDS_TEST }
+  { kMenuCmdID_Toolbar_Add,     IDI_SNUG_ADD,     IDS_ADD },
+  { kMenuCmdID_Toolbar_Extract, IDI_SNUG_EXTRACT, IDS_EXTRACT },
+  { kMenuCmdID_Toolbar_Test,    IDI_SNUG_TEST,    IDS_TEST }
 };
 
 static bool SetButtonText(int commandID, const CButtonInfo *buttons, unsigned numButtons, UString &s)
@@ -227,7 +242,7 @@ static void AddButton(
   but.iBitmap = 0;
   but.idCommand = butInfo.CommandID;
   but.fsState = TBSTATE_ENABLED;
-  but.fsStyle = TBSTYLE_BUTTON;
+  but.fsStyle = TBSTYLE_BUTTON | TBSTYLE_AUTOSIZE;
   but.dwData = 0;
 
   UString s = butInfo.GetText();
@@ -236,14 +251,11 @@ static void AddButton(
     but.iString = (INT_PTR)(LPCWSTR)s;
 
   but.iBitmap = imageList.GetImageCount();
-  HBITMAP b = ::LoadBitmap(g_hInstance,
-      large ?
-      MAKEINTRESOURCE(butInfo.BitmapResID):
-      MAKEINTRESOURCE(butInfo.Bitmap2ResID));
-  if (b)
+  const HICON icon = NSnug::LoadThemeIcon(butInfo.IconResID, GetToolbarIconSize(large));
+  if (icon)
   {
-    imageList.AddMasked(b, RGB(255, 0, 255));
-    ::DeleteObject(b);
+    imageList.AddIcon(icon);
+    ::DestroyIcon(icon);
   }
   #ifdef _UNICODE
   toolBar.AddButton(1, &but);
@@ -265,12 +277,30 @@ void CApp::ReloadToolbars()
     if (ShowArchiveToolbar)
       for (i = 0; i < Z7_ARRAY_SIZE(g_ArchiveButtons); i++)
         AddButton(_buttonsImageList, _toolBar, g_ArchiveButtons[i], ShowButtonsLables, LargeButtons);
+    if (ShowArchiveToolbar && ShowStandardToolbar)
+    {
+      TBBUTTON sep;
+      memset(&sep, 0, sizeof(sep));
+      sep.iBitmap = NSnug::Scale(12);
+      sep.fsStyle = TBSTYLE_SEP;
+      _toolBar.AddButton(1, &sep);
+    }
     if (ShowStandardToolbar)
       for (i = 0; i < Z7_ARRAY_SIZE(g_StandardButtons); i++)
         AddButton(_buttonsImageList, _toolBar, g_StandardButtons[i], ShowButtonsLables, LargeButtons);
 
     _toolBar.AutoSize();
+    NSnug::ThemeWindow(_toolBar);
   }
+}
+
+void CApp::ThemeWasChanged()
+{
+  ReloadToolbars();
+  for (unsigned i = 0; i < kNumPanelsMax; i++)
+    if (Panels[i].PanelCreated)
+      Panels[i].LoadHeaderIcon();
+  MoveSubWindows();
 }
 
 void CApp::SaveToolbarChanges()
@@ -933,8 +963,10 @@ int CApp::GetFocusedPanelIndex() const
 static UString g_ToolTipBuffer;
 static CSysString g_ToolTipBufferSys;
 
-void CApp::OnNotify(int /* ctrlID */, LPNMHDR pnmh)
+LRESULT CApp::OnNotify(int /* ctrlID */, LPNMHDR pnmh)
 {
+  if (pnmh->code == (UINT)NM_CUSTOMDRAW && _toolBar && pnmh->hwndFrom == _toolBar)
+    return NSnug::DrawToolbar((NMTBCUSTOMDRAW *)pnmh);
   {
     if (pnmh->code == TTN_GETDISPINFO)
     {
@@ -944,7 +976,7 @@ void CApp::OnNotify(int /* ctrlID */, LPNMHDR pnmh)
       SetButtonText((int)info->hdr.idFrom, g_ToolTipBuffer);
       g_ToolTipBufferSys = GetSystemString(g_ToolTipBuffer);
       info->lpszText = g_ToolTipBufferSys.Ptr_non_const();
-      return;
+      return 0;
     }
     #ifndef _UNICODE
     if (pnmh->code == TTN_GETDISPINFOW)
@@ -954,17 +986,18 @@ void CApp::OnNotify(int /* ctrlID */, LPNMHDR pnmh)
       g_ToolTipBuffer.Empty();
       SetButtonText((int)info->hdr.idFrom, g_ToolTipBuffer);
       info->lpszText = g_ToolTipBuffer.Ptr_non_const();
-      return;
+      return 0;
     }
     #endif
   }
+  return 0;
 }
 
 void CApp::RefreshTitle(bool always)
 {
   UString path = GetFocusedPanel()._currentFolderPrefix;
   if (path.IsEmpty())
-    path = "7-Zip"; // LangString(IDS_APP_TITLE);
+    path = "SnugZip"; // LangString(IDS_APP_TITLE);
   if (!always && path == PrevTitle)
     return;
   PrevTitle = path;

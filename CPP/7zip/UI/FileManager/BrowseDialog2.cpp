@@ -1,4 +1,5 @@
 // BrowseDialog2.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
  
 #include "StdAfx.h"
 
@@ -42,6 +43,8 @@
 
 #include "resource.h"
 #include "BrowseDialog2Res.h"
+#include "../SnugZip/SnugZip.h"
+
 #include "BrowseDialog2.h"
 
 using namespace NWindows;
@@ -60,7 +63,7 @@ static const int kParentIndex = -1;
 
 
 static const wchar_t * const k_Message_Link_operation_was_Blocked =
-    L"link openning was blocked by 7-Zip";
+    L"link openning was blocked by SnugZip";
 
 extern UString HResultToMessage(HRESULT errorCode);
 
@@ -1219,7 +1222,7 @@ bool CBrowseDialog2::OnContextMenu(HANDLE windowHandle, int xPos, int yPos)
         s = LangString(IDM_OPEN_OUTSIDE);
         if (s.IsEmpty())
           s = "Open Outside";
-        s += " : 7-Zip";
+        s += " : SnugZip";
       }
       else if (cmd == k_CmdId_Props)
       {
@@ -1288,7 +1291,7 @@ bool CBrowseDialog2::OnContextMenu(HANDLE windowHandle, int xPos, int yPos)
     if (menuResult == k_CmdId_Open_7zip)
     {
       UString imageName = fs2us(NWindows::NDLL::GetModuleDirPrefix());
-      imageName += "7zFM.exe";
+      imageName += SNUG_EXE_FM;
       WRes wres;
       {
         CProcess process;

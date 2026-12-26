@@ -1,4 +1,5 @@
 // LinkDialog.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -249,7 +250,7 @@ void CLinkDialog::OnButton_SetPath(bool to)
 
 void CLinkDialog::ShowError(const wchar_t *s)
 {
-  ::MessageBoxW(*this, s, L"7-Zip", MB_ICONERROR);
+  ::MessageBoxW(*this, s, L"SnugZip", MB_ICONERROR);
 }
 
 void CLinkDialog::ShowLastErrorMessage()

@@ -1,4 +1,5 @@
 // HashGUI.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -297,7 +298,7 @@ HRESULT HashCalcGUI(
 
   const UString title = LangString(IDS_CHECKSUM_CALCULATING);
 
-  t.MainTitle = "7-Zip"; // LangString(IDS_APP_TITLE);
+  t.MainTitle = "SnugZip"; // LangString(IDS_APP_TITLE);
   t.MainAddTitle = title;
   t.MainAddTitle.Add_Space();
 

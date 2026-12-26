@@ -1,10 +1,13 @@
 // RegistryContextMenu.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
 #include "../../../Common/StringConvert.h"
 
 #include "../../../Windows/Registry.h"
+
+#include "../SnugZip/SnugZip.h"
 
 #include "RegistryContextMenu.h"
 
@@ -17,16 +20,16 @@ using namespace NRegistry;
 // CLISID (and Approved ?) items are separated for 32-bit and 64-bit code.
 // shellex items shared by 32-bit and 64-bit code?
 
-#define k_Clsid_A "{23170F69-40C1-278A-1000-000100020000}"
+#define k_Clsid_A SNUG_CLSID_CLASSIC_STR
 
 static LPCTSTR const k_Clsid = TEXT(k_Clsid_A);
-static LPCTSTR const k_ShellExtName = TEXT("7-Zip Shell Extension");
+static LPCTSTR const k_ShellExtName = TEXT("SnugZip Shell Extension");
 
 static LPCTSTR const k_Approved = TEXT("Software\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved");
 static LPCTSTR const k_Inproc = TEXT("InprocServer32");
 
-static LPCSTR const k_KeyPostfix_ContextMenu = "\\shellex\\ContextMenuHandlers\\7-Zip";
-static LPCSTR const k_KeyPostfix_DragDrop    = "\\shellex\\DragDropHandlers\\7-Zip";
+static LPCSTR const k_KeyPostfix_ContextMenu = "\\shellex\\ContextMenuHandlers\\SnugZip";
+static LPCSTR const k_KeyPostfix_DragDrop    = "\\shellex\\DragDropHandlers\\SnugZip";
 
 static LPCSTR const k_KeyName_File      = "*";
 static LPCSTR const k_KeyName_Folder    = "Folder";
@@ -220,6 +223,19 @@ LONG SetContextMenuHandler(bool setMode, const UString &path, UInt32 wow)
   }
 
   return res;
+}
+
+
+void DeleteContextMenuKeys()
+{
+  for (unsigned k = 0; k < Z7_ARRAY_SIZE(k_shellex_Prefixes); k++)
+  {
+    MyRegistry_DeleteKey_HKCR((CSysString)k_shellex_Prefixes[k] + CSysString(k_KeyPostfix_ContextMenu), 0);
+    MyRegistry_DeleteKey_HKCR((CSysString)k_shellex_Prefixes[k] + CSysString(k_KeyPostfix_DragDrop), 0);
+  }
+  CKey key;
+  if (key.Open(HKEY_LOCAL_MACHINE, k_Approved, KEY_SET_VALUE) == ERROR_SUCCESS)
+    key.DeleteValue(k_Clsid);
 }
 
 #endif

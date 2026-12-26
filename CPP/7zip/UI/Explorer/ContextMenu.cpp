@@ -1,4 +1,5 @@
 // ContextMenu.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -26,6 +27,9 @@
 #include "../FileManager/FormatUtils.h"
 #include "../FileManager/LangUtils.h"
 #include "../FileManager/PropertyName.h"
+
+#include "../SnugZip/ModernMenu.h"
+#include "../SnugZip/SnugZip.h"
 
 #include "ContextMenu.h"
 #include "ContextMenuFlags.h"
@@ -253,9 +257,9 @@ Z7_COMWF_B CZipContextMenu::Initialize(LPCITEMIDLIST pidlFolder, LPDATAOBJECT da
 /////////////////////////////
 // IContextMenu
 
-static LPCSTR const kMainVerb = "SevenZip";
-static LPCSTR const kOpenCascadedVerb = "SevenZip.OpenWithType.";
-static LPCSTR const kCheckSumCascadedVerb = "SevenZip.Checksum";
+static LPCSTR const kMainVerb = "SnugZip";
+static LPCSTR const kOpenCascadedVerb = "SnugZip.OpenWithType.";
+static LPCSTR const kCheckSumCascadedVerb = "SnugZip.Checksum";
 
 
 struct CContextMenuCommand
@@ -375,6 +379,46 @@ RESOLUTION
   pop-up menu  item in the wID member of the MENUITEMINFO structure.
 */
 
+// The logo as a bitmap with alpha channel, that looks right on light, dark and highlighted menus.
+static HBITMAP CreateMenuLogo()
+{
+  const int size = ::GetSystemMetrics(SM_CXSMICON);
+  const HICON icon = (HICON)::LoadImage(g_hInstance, MAKEINTRESOURCE(IDB_MENU_LOGO), IMAGE_ICON, size, size, 0);
+  if (!icon)
+    return NULL;
+  BITMAPINFO bi;
+  memset(&bi, 0, sizeof(bi));
+  bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+  bi.bmiHeader.biWidth = size;
+  bi.bmiHeader.biHeight = -size;
+  bi.bmiHeader.biPlanes = 1;
+  bi.bmiHeader.biBitCount = 32;
+  void *bits;
+  const HBITMAP bitmap = ::CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+  if (bitmap)
+  {
+    const HDC dc = ::CreateCompatibleDC(NULL);
+    const HGDIOBJ old = ::SelectObject(dc, bitmap);
+    ::DrawIconEx(dc, 0, 0, icon, size, size, 0, NULL, DI_NORMAL);
+    ::SelectObject(dc, old);
+    ::DeleteDC(dc);
+  }
+  ::DestroyIcon(icon);
+  return bitmap;
+}
+
+static void SetMenuItemIcon(HMENU menu, unsigned pos, HBITMAP bitmap)
+{
+  if (!bitmap)
+    return;
+  MENUITEMINFOW mi;
+  memset(&mi, 0, sizeof(mi));
+  mi.cbSize = sizeof(mi);
+  mi.fMask = MIIM_BITMAP;
+  mi.hbmpItem = bitmap;
+  ::SetMenuItemInfoW(menu, pos, TRUE, &mi);
+}
+
 static void MyInsertMenu(CMenu &menu, unsigned pos, UINT id, const UString &s, HBITMAP bitmap)
 {
   if (!menu)
@@ -382,14 +426,11 @@ static void MyInsertMenu(CMenu &menu, unsigned pos, UINT id, const UString &s, H
   CMenuItem mi;
   mi.fType = MFT_STRING;
   mi.fMask = MIIM_TYPE | MIIM_ID;
-  if (bitmap)
-    mi.fMask |= MIIM_CHECKMARKS;
   mi.wID = id;
   mi.StringValue = s;
-  mi.hbmpUnchecked = bitmap;
-  // mi.hbmpChecked = bitmap; // do we need hbmpChecked ???
   if (!menu.InsertItem(pos, true, mi))
     throw 20190816;
+  SetMenuItemIcon(menu, pos, bitmap);
 
   // SetMenuItemBitmaps also works
   // ::SetMenuItemBitmaps(menu, pos, MF_BYPOSITION, bitmap, NULL);
@@ -415,15 +456,13 @@ static void MyAddSubMenu(
   CMenuItem mi;
   mi.fType = MFT_STRING;
   mi.fMask = MIIM_SUBMENU | MIIM_TYPE | MIIM_ID;
-  if (bitmap)
-    mi.fMask |= MIIM_CHECKMARKS;
   mi.wID = id;
   mi.hSubMenu = hSubMenu;
-  mi.hbmpUnchecked = bitmap;
   
   mi.StringValue = s;
   if (!menu.InsertItem(pos, true, mi))
     throw 20190817;
+  SetMenuItemIcon(menu, pos, bitmap);
 }
 
 
@@ -611,6 +650,9 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
   if (commandIDFirst > commandIDLast)
     return E_INVALIDARG;
 
+  if (hMenu && !_dropMode && NSnug::NeedHideClassicMenu())
+    return MAKE_HRESULT_SUCCESS_FAC0(0);
+
   UINT currentCommandID = commandIDFirst;
   
   if ((flags & 0x000F) != CMF_NORMAL
@@ -641,7 +683,7 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
   {
     ODS("### 45")
     if (!_bitmap)
-      _bitmap = ::LoadBitmap(g_hInstance, MAKEINTRESOURCE(IDB_MENU_LOGO));
+      _bitmap = CreateMenuLogo();
     bitmap = _bitmap;
   }
 
@@ -1015,7 +1057,7 @@ Z7_COMWF_B CZipContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu,
     CMenu menu;
     menu.Attach(hMenu);
     menuDestroyer.Disable();
-    MyAddSubMenu(_commandMap, kMainVerb, menu, indexMenu++, currentCommandID++, (UString)"7-Zip",
+    MyAddSubMenu(_commandMap, kMainVerb, menu, indexMenu++, currentCommandID++, (UString)"SnugZip",
         popupMenu, // popupMenu.Detach(),
         bitmap);
   }
@@ -1186,7 +1228,7 @@ int CZipContextMenu::FindVerb(const UString &verb) const
 
 static UString Get7zFmPath()
 {
-  return fs2us(NWindows::NDLL::GetModuleDirPrefix()) + L"7zFM.exe";
+  return fs2us(NWindows::NDLL::GetModuleDirPrefix()) + (UString)SNUG_EXE_FM;
 }
 
 
@@ -1600,6 +1642,8 @@ void CZipExplorerCommand::LoadItems(IShellItemArray *psiItemArray)
       
     CZipContextMenu *shellExt = new CZipContextMenu();
     shellExt->IsRoot = false;
+    shellExt->_elimDup = _elimDup;
+    shellExt->_writeZone = _writeZone;
 
     if (cmi.CtxCommandType == CtxCommandType_CrcRoot && !useCascadedCrc)
       shellExt->IsSeparator = true;
@@ -1642,10 +1686,10 @@ Z7_COMWF_B CZipExplorerCommand::GetTitle(IShellItemArray *psiItemArray, LPWSTR *
   if (IsRoot)
   {
     LoadItems(psiItemArray);
-    name = "7-Zip"; //  "New"
+    name = "SnugZip"; //  "New"
   }
   else
-    name = "7-Zip item";
+    name = "SnugZip item";
   
   if (!_commandMap_Cur.IsEmpty())
   {
@@ -1666,10 +1710,11 @@ Z7_COMWF_B CZipExplorerCommand::GetIcon(IShellItemArray * /* psiItemArray */, LP
   ODS("- GetIcon()")
   // COM_TRY_BEGIN
   *ppszIcon = NULL;
-  // return E_NOTIMPL;
+  if (!IsRoot)
+    return E_NOTIMPL;
   UString imageName = fs2us(NWindows::NDLL::GetModuleDirPrefix());
   // imageName += "7zG.exe";
-  imageName += "7-zip.dll";
+  imageName += SNUG_DLL_SHELL;
   // imageName += ",190";
   return My_SHStrDupW(imageName, ppszIcon);
   // COM_TRY_END

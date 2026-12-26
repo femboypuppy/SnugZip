@@ -1,4 +1,5 @@
 // FM.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -31,6 +32,9 @@
 #include "../GUI/ExtractRes.h"
 
 #include "resource.h"
+
+#include "../SnugZip/AppRegistration.h"
+#include "../SnugZip/Theme.h"
 
 #include "App.h"
 #include "FormatUtils.h"
@@ -198,7 +202,7 @@ CApp g_App;
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
-static const wchar_t * const kWindowClass = L"7-Zip::FM";
+static const wchar_t * const kWindowClass = L"SnugZip::FM";
 
 #ifdef UNDER_CE
 #define WS_OVERLAPPEDWINDOW ( \
@@ -211,42 +215,13 @@ static const wchar_t * const kWindowClass = L"7-Zip::FM";
 #endif
 
 
-/*
-typedef HRESULT (WINAPI *Func_SetWindowTheme)(
-  HWND    hwnd,
-  LPCWSTR pszSubAppName,
-  LPCWSTR pszSubIdList
-);
-
-typedef BOOL (WINAPI *Func_AllowDarkModeForWindow)(
-  HWND a_HWND, BOOL a_Allow);
-
-enum PreferredAppMode
-{
-  Default,
-  AllowDark,
-  ForceDark,
-  ForceLight,
-  Max
-};
-// ordinal 135, in 1903
-typedef BOOL (WINAPI *Func_SetPreferredAppMode)(PreferredAppMode appMode);
-
-typedef HRESULT (WINAPI *Func_DwmSetWindowAttribute)(
-       HWND    hwnd,
-       DWORD   dwAttribute,
-       LPCVOID pvAttribute,
-       DWORD   cbAttribute
-);
-*/
-
 static BOOL InitInstance(int nCmdShow)
 {
   CWindow wnd;
 
   // LoadString(hInstance, IDS_CLASS, windowClass, MAX_LOADSTRING);
 
-  UString title ("7-Zip"); // LangString(IDS_APP_TITLE, 0x03000000);
+  UString title ("SnugZip"); // LangString(IDS_APP_TITLE, 0x03000000);
 
   /*
   //If it is already running, then focus on the window
@@ -329,69 +304,6 @@ static BOOL InitInstance(int nCmdShow)
   if (!wnd.Create(kWindowClass, title, style,
     x, y, xSize, ySize, NULL, NULL, g_hInstance, NULL))
     return FALSE;
-
-  /*
-  // doesn't work
-  {
-    const HMODULE hmodule = LoadLibrary("UxTheme.dll");
-    if (hmodule)
-    {
-      {
-        const
-          Func_AllowDarkModeForWindow f = Z7_GET_PROC_ADDRESS(
-          Func_AllowDarkModeForWindow, hmodule,
-          MAKEINTRESOURCEA(133));
-        if (f)
-        {
-          BOOL res = f((HWND)wnd, TRUE);
-          res = res;
-        }
-      }
-      {
-        const
-          Func_SetPreferredAppMode f = Z7_GET_PROC_ADDRESS(
-          Func_SetPreferredAppMode, hmodule,
-          MAKEINTRESOURCEA(135));
-        if (f)
-        {
-          f(ForceDark);
-        }
-      }
-      {
-        const
-          Func_SetWindowTheme f = Z7_GET_PROC_ADDRESS(
-          Func_SetWindowTheme, hmodule,
-          "SetWindowTheme");
-        if (f)
-        {
-          // HRESULT hres = f((HWND)wnd, L"DarkMode_Explorer", NULL);
-          HRESULT hres = f((HWND)wnd, L"Explorer", NULL);
-          hres = hres;
-        }
-      }
-      FreeLibrary(hmodule);
-    }
-  }
-  {
-    const HMODULE hmodule = LoadLibrary("Dwmapi.dll");
-    if (hmodule)
-    {
-      const
-        Func_DwmSetWindowAttribute f = Z7_GET_PROC_ADDRESS(
-        Func_DwmSetWindowAttribute, hmodule,
-        "DwmSetWindowAttribute");
-      if (f)
-      {
-        #ifndef Z7_WIN_DWMWA_USE_IMMERSIVE_DARK_MODE
-        #define Z7_WIN_DWMWA_USE_IMMERSIVE_DARK_MODE 20
-        #endif
-        BOOL value = TRUE;
-        f((HWND)wnd, Z7_WIN_DWMWA_USE_IMMERSIVE_DARK_MODE, &value, sizeof(value));
-      }
-      FreeLibrary(hmodule);
-    }
-  }
-  */
 
   if (nCmdShow == SW_SHOWNORMAL ||
       nCmdShow == SW_SHOW
@@ -566,7 +478,7 @@ static const CSwitchForm kSwitchForms[kNumSwitches] =
 
 static void ErrorMessage(const wchar_t *s)
 {
-  MessageBoxW(NULL, s, L"7-Zip", MB_ICONERROR);
+  MessageBoxW(NULL, s, L"SnugZip", MB_ICONERROR);
 }
 
 static void ErrorMessage(const char *s)
@@ -621,6 +533,7 @@ static int WINAPI WinMain2(int nCmdShow)
   #endif
 
   InitCommonControls();
+  NSnug::ThemeCurrentThread();
 
 #ifdef Z7_USE_DYN_ComCtl32Version
   g_ComCtl32Version = ::GetDllVersion(TEXT("comctl32.dll"));
@@ -697,6 +610,12 @@ static int WINAPI WinMain2(int nCmdShow)
       throw 112;
   }
   */
+
+  {
+    int exitCode;
+    if (NSnug::RunAppCommand(paramString, exitCode))
+      return exitCode;
+  }
 
   if (!paramString.IsEmpty())
   {
@@ -930,6 +849,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     case WM_CREATE:
     {
       g_HWND = hWnd;
+      NSnug::ThemeFrame(hWnd);
       /*
       INITCOMMONCONTROLSEX icex;
       icex.dwSize = sizeof(INITCOMMONCONTROLSEX);
@@ -1139,14 +1059,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     */
       
-    /*
-    case WM_SETTINGCHANGE:
-      break;
-    */
+    case NSnug::kThemeChangedMessage:
+      g_App.ThemeWasChanged();
+      return 0;
     
     case WM_NOTIFY:
     {
-      g_App.OnNotify((int)wParam, (LPNMHDR)lParam);
+      const LRESULT res = g_App.OnNotify((int)wParam, (LPNMHDR)lParam);
+      if (res != 0)
+        return res;
       break;
     }
     

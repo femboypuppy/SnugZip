@@ -1,4 +1,5 @@
 // ArchiveCommandLine.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 #undef printf
@@ -689,7 +690,7 @@ static const char *ParseMapWithPaths(
     const wchar_t c = p[i];
     if (c == 0)
     {
-      // MessageBoxW(0, name, L"7-Zip", 0);
+      // MessageBoxW(0, name, L"SnugZip", 0);
       AddNameToCensor(censor, nop, name);
       name.Empty();
     }

@@ -1,4 +1,5 @@
 // PanelOperations.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -88,7 +89,7 @@ HRESULT CThreadFolderOperations::DoOperation(CPanel &panel, const UString &progr
   }
 
   MainWindow = panel._mainWindow; // panel.GetParent()
-  MainTitle = "7-Zip"; // LangString(IDS_APP_TITLE);
+  MainTitle = "SnugZip"; // LangString(IDS_APP_TITLE);
   MainAddTitle = progressTitle + L' ';
 
   RINOK(Create(progressTitle, MainWindow))

@@ -1,26 +1,26 @@
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 #include "AboutDialogRes.h"
 #include "../../GuiCommon.rc"
 #include "../../MyVersion.h"
+#include "../../UI/SnugZip/resource.h"
 
-#define xc 144
-#define yc 144
+#define xc 216
+#define yc 158
 
 #define y 93
 
-IDI_LOGO ICON "../../UI/FileManager/7zipLogo.ico"
-
-#ifndef SS_REALSIZEIMAGE
-#define SS_REALSIZEIMAGE 0x800
-#endif
+IDI_LOGO ICON "../../UI/SnugZip/Icons/SnugZip.ico"
 
 IDD_ABOUT DIALOG 0, 0, xs, ys  MY_MODAL_DIALOG_STYLE  MY_FONT
-CAPTION "About 7-Zip"
+CAPTION "About SnugZip"
 {
   DEFPUSHBUTTON  "OK", IDOK, bx1, by, bxs, bys
-  PUSHBUTTON  "www.7-zip.org", IDB_ABOUT_HOMEPAGE, bx2, by, bxs, bys
-  ICON   IDI_LOGO, -1, m, m, 32, 32, SS_REALSIZEIMAGE
+  PUSHBUTTON  "SnugZip website", IDB_SNUG_ABOUT_WEB, bx2, by, bxs, bys
+  PUSHBUTTON  "www.7-zip.org", IDB_ABOUT_HOMEPAGE, bx3, by, bxs, bys
+  ICON   "", IDC_SNUG_ABOUT_LOGO, m, m, 32, 32, SS_CENTERIMAGE
   LTEXT  "", IDT_ABOUT_VERSION, m, 54, xc, 8
   LTEXT  "", IDT_ABOUT_DATE, m, 67, xc, 8
   LTEXT  MY_COPYRIGHT, -1, m, 80, xc, 8
-  LTEXT  "7-Zip is free software", IDT_ABOUT_INFO, m, y, xc, (by - y - 1)
+  LTEXT  "SnugZip is free software", IDT_ABOUT_INFO, m, y, xc, 24
+  LTEXT  "SnugZip is an unofficial fork of 7-Zip. The author of 7-Zip doesn't make or support it. Please send problems to the SnugZip website.", IDT_SNUG_ABOUT_FORK, m, y + 26, xc, 32
 }

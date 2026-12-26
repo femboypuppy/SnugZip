@@ -1,4 +1,5 @@
 // Panel.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -22,6 +23,9 @@
 #include "../Common/ZipRegistry.h"
 
 #include "../Agent/IFolderArchive.h"
+
+#include "../SnugZip/Theme.h"
+#include "../SnugZip/resource.h"
 
 #include "App.h"
 #include "ExtractCallback.h"
@@ -69,7 +73,7 @@ HWND CPanel::GetParent() const
   return h ? h : _mainWindow;
 }
 
-#define kClassName L"7-Zip::Panel"
+#define kClassName L"SnugZip::Panel"
 
 
 HRESULT CPanel::Create(HWND mainWindow, HWND parentWindow, UINT id,
@@ -145,6 +149,13 @@ LRESULT CPanel::OnMessage(UINT message, WPARAM wParam, LPARAM lParam)
     case WM_TIMER:
       OnTimer();
       return 0;
+    case WM_ERASEBKGND:
+    {
+      RECT rect;
+      GetClientRect(&rect);
+      NSnug::FillRectColor((HDC)wParam, rect, NSnug::Palette().Chrome);
+      return 1;
+    }
     case WM_CONTEXTMENU:
       if (OnContextMenu(HANDLE(wParam), GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)))
         return 0;
@@ -347,37 +358,21 @@ LRESULT CMyComboBoxEdit::OnMessage(UINT message, WPARAM wParam, LPARAM lParam)
 }
 
 
-/*
-  REBARBANDINFO in vista (_WIN32_WINNT >= 0x0600) has additional fields
-  we want 2000/xp compatibility.
-  so we must use reduced structure, if we compile with (_WIN32_WINNT >= 0x0600)
-  Also there are additional fields, if (_WIN32_IE >= 0x0400).
-    but (_WIN32_IE >= 0x0400) is expected.
-  note:
-  in x64 (64-bit):
+void CPanel::LoadHeaderIcon()
+{
+  const int size = NSnug::Scale(20);
+  NControl::CImageList images;
+  images.Create(size, size, ILC_MASK | ILC_COLOR32, 0, 1);
+  const HICON icon = NSnug::LoadThemeIcon(IDI_SNUG_UP, size);
+  if (icon)
   {
-    (108 == REBARBANDINFO_V6_SIZE)
-    (112 == sizeof(REBARBANDINFO) // for (_WIN32_WINNT <  0x0600)
-    (128 == sizeof(REBARBANDINFO) // for (_WIN32_WINNT >= 0x0600)
-    there is difference in sizes, because REBARBANDINFO size was
-    not aligned for 8-bytes in (_WIN32_WINNT < 0x0600).
-    We hope that WinVista+ support support both (108 and 112) sizes.
-    But does WinXP-x64 support (108 == REBARBANDINFO_V6_SIZE)?
-    {
-         96   LPARAM  lParam;
-        104   UINT    cxHeader;
-      #if (_WIN32_WINNT >= 0x0600)
-        108   RECT    rcChevronLocation;
-        124   UINT    uChevronState;
-      #endif
-    }
-*/
-
-#if defined(_WIN32_WINNT) && (_WIN32_WINNT >= 0x0600) && defined(REBARBANDINFOA_V6_SIZE)
-  #define my_compatib_REBARBANDINFO_size  REBARBANDINFO_V6_SIZE
-#else
-  #define my_compatib_REBARBANDINFO_size  sizeof(REBARBANDINFO)
-#endif
+    images.AddIcon(icon);
+    ::DestroyIcon(icon);
+  }
+  _headerToolBar.SetImageList(0, images);
+  _headerImages.Destroy();
+  _headerImages.Attach(images.Detach());
+}
 
 
 bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
@@ -411,7 +406,7 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
   */
 
   DWORD exStyle;
-  exStyle = WS_EX_CLIENTEDGE;
+  exStyle = 0;
 
   if (!_listView.CreateEx(exStyle, style, 0, 0, 116, 260,
       *this, (HMENU)(UINT_PTR)(_baseID + 1), g_hInstance, NULL))
@@ -423,6 +418,8 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
 
   _listView.SetImageList(Shell_Get_SysImageList_smallIcons(true), LVSIL_SMALL);
   _listView.SetImageList(Shell_Get_SysImageList_smallIcons(false), LVSIL_NORMAL);
+  // The height of (empty) state images makes the rows higher. The list view destroys that image list
+  _listView.SetImageList(ImageList_Create(1, NSnug::Scale(24), ILC_COLOR, 0, 1), LVSIL_STATE);
 
   // _exStyle |= LVS_EX_HEADERDRAGDROP;
   // DWORD extendedStyle = _listView.GetExtendedListViewStyle();
@@ -441,56 +438,19 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
   icex.dwICC  = ICC_BAR_CLASSES;
   InitCommonControlsEx(&icex);
 
-  const TBBUTTON tbb[] =
+  _headerToolBar.Attach(::CreateWindowEx(0, TOOLBARCLASSNAME, NULL,
+      WS_CHILD | WS_VISIBLE | TBSTYLE_FLAT | TBSTYLE_TOOLTIPS | CCS_NODIVIDER | CCS_NORESIZE | CCS_NOPARENTALIGN,
+      0, 0, 0, 0, *this, (HMENU)(UINT_PTR)(_baseID + 2), g_hInstance, NULL));
+  _headerToolBar.ButtonStructSize();
+  LoadHeaderIcon();
   {
-    // {0, 0, TBSTATE_ENABLED, BTNS_SEP, 0L, 0},
-    {VIEW_PARENTFOLDER, kParentFolderID, TBSTATE_ENABLED, BTNS_BUTTON, { 0, 0 }, 0, 0 },
-    // {0, 0, TBSTATE_ENABLED, BTNS_SEP, 0L, 0},
-    // {VIEW_NEWFOLDER, kCreateFolderID, TBSTATE_ENABLED, BTNS_BUTTON, 0L, 0},
-  };
-
-#ifdef Z7_USE_DYN_ComCtl32Version
-  if (g_ComCtl32Version >= MAKELONG(71, 4))
-#endif
-  {
-    icex.dwSize = sizeof(INITCOMMONCONTROLSEX);
-    icex.dwICC  = ICC_COOL_CLASSES | ICC_BAR_CLASSES;
-    InitCommonControlsEx(&icex);
-    
-    // if there is no CCS_NOPARENTALIGN, there is space of some pixels after rebar (Incorrect GetWindowRect ?)
-
-    _headerReBar.Attach(::CreateWindowEx(WS_EX_TOOLWINDOW,
-      REBARCLASSNAME,
-      NULL, WS_VISIBLE | WS_BORDER | WS_CHILD |
-      WS_CLIPCHILDREN | WS_CLIPSIBLINGS
-      | CCS_NODIVIDER
-      | CCS_NOPARENTALIGN
-      | CCS_TOP
-      | RBS_VARHEIGHT
-      | RBS_BANDBORDERS
-      ,0,0,0,0, *this, NULL, g_hInstance, NULL));
+    TBBUTTON but;
+    memset(&but, 0, sizeof(but));
+    but.idCommand = kParentFolderID;
+    but.fsState = TBSTATE_ENABLED;
+    but.fsStyle = TBSTYLE_BUTTON;
+    _headerToolBar.AddButton(1, &but);
   }
-
-  DWORD toolbarStyle =  WS_CHILD | WS_VISIBLE ;
-  if (_headerReBar)
-  {
-    toolbarStyle |= 0
-      // | WS_CLIPCHILDREN
-      // | WS_CLIPSIBLINGS
-
-      | TBSTYLE_TOOLTIPS
-      | CCS_NODIVIDER
-      | CCS_NORESIZE
-      | TBSTYLE_FLAT
-      ;
-  }
-
-  _headerToolBar.Attach(::CreateToolbarEx ((*this), toolbarStyle,
-      _baseID + 2, 11,
-      (HINSTANCE)HINST_COMMCTRL,
-      IDB_VIEW_SMALL_COLOR,
-      (LPCTBBUTTON)&tbb, Z7_ARRAY_SIZE(tbb),
-      0, 0, 0, 0, sizeof (TBBUTTON)));
 
   #ifndef UNDER_CE
   // Load ComboBoxEx class
@@ -506,9 +466,9 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
       WC_COMBOBOXEXW
       #endif
       , NULL,
-    WS_BORDER | WS_VISIBLE |WS_CHILD | CBS_DROPDOWN | CBS_AUTOHSCROLL,
+    WS_VISIBLE | WS_CHILD | CBS_DROPDOWN | CBS_AUTOHSCROLL,
       0, 0, 100, 620,
-      (_headerReBar ? _headerToolBar : (HWND)*this),
+      *this,
       (HMENU)(UINT_PTR)(_comboBoxID),
       g_hInstance, NULL);
 
@@ -537,48 +497,11 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
       (WNDPROC)_comboBoxEdit.SetLongPtr(GWLP_WNDPROC, LONG_PTR(ComboBoxEditSubclassProc));
 #endif
 
-  if (_headerReBar)
-  {
-    REBARINFO     rbi;
-    rbi.cbSize = sizeof(REBARINFO);  // Required when using this struct.
-    rbi.fMask  = 0;
-    rbi.himl   = (HIMAGELIST)NULL;
-    _headerReBar.SetBarInfo(&rbi);
-    
-    // Send the TB_BUTTONSTRUCTSIZE message, which is required for
-    // backward compatibility.
-    // _headerToolBar.SendMessage(TB_BUTTONSTRUCTSIZE, (WPARAM)sizeof(TBBUTTON), 0);
-    SIZE size;
-    _headerToolBar.GetMaxSize(&size);
-    
-    REBARBANDINFO rbBand;
-    memset(&rbBand, 0, sizeof(rbBand));
-    // rbBand.cbSize = sizeof(rbBand);  // for debug
-    // rbBand.cbSize = REBARBANDINFO_V3_SIZE; // for debug
-    rbBand.cbSize = my_compatib_REBARBANDINFO_size;
-    rbBand.fMask = RBBIM_STYLE | RBBIM_CHILD | RBBIM_CHILDSIZE | RBBIM_SIZE;
-    rbBand.fStyle = RBBS_NOGRIPPER;
-    rbBand.cxMinChild = (UINT)size.cx;
-    rbBand.cyMinChild = (UINT)size.cy;
-    rbBand.cyChild = (UINT)size.cy;
-    rbBand.cx = (UINT)size.cx;
-    rbBand.hwndChild  = _headerToolBar;
-    _headerReBar.InsertBand(-1, &rbBand);
-
-    RECT rc;
-    ::GetWindowRect(_headerComboBox, &rc);
-    rbBand.cxMinChild = 30;
-    rbBand.cyMinChild = (UINT)(rc.bottom - rc.top);
-    rbBand.cx = 1000;
-    rbBand.hwndChild  = _headerComboBox;
-    _headerReBar.InsertBand(-1, &rbBand);
-    // _headerReBar.MaximizeBand(1, false);
-  }
-
   _statusBar.Create(WS_CHILD | WS_VISIBLE, L"Status", (*this), _statusBarID);
   // _statusBar2.Create(WS_CHILD | WS_VISIBLE, L"Status", (*this), _statusBarID + 1);
 
-  const int sizes[] = {220, 320, 420, -1};
+  const int sizes[] = { NSnug::Scale(220), NSnug::Scale(320), NSnug::Scale(420), -1 };
+  _statusBar.SendMsg(SB_SETMINHEIGHT, (WPARAM)NSnug::Scale(22), 0);
   _statusBar.SetParts(4, sizes);
   // _statusBar2.SetParts(5, sizes);
 
@@ -592,6 +515,7 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
 
   // InitListCtrl();
   RefreshListCtrl();
+  NSnug::ThemeWindow(*this);
   
   return true;
 }
@@ -606,16 +530,13 @@ void CPanel::ChangeWindowSize(int xSize, int ySize)
 {
   if (!(HWND)*this)
     return;
-  int kHeaderSize;
   int kStatusBarSize;
-  // int kStatusBar2Size;
   RECT rect;
-  if (_headerReBar)
-    _headerReBar.GetWindowRect(&rect);
-  else
-    _headerToolBar.GetWindowRect(&rect);
-
-  kHeaderSize = RECT_SIZE_Y(rect);
+  _headerComboBox.GetWindowRect(&rect);
+  const int comboHeight = RECT_SIZE_Y(rect);
+  const int margin = NSnug::Scale(6);
+  const int buttonSize = NSnug::Scale(32);
+  const int kHeaderSize = MyMax(comboHeight, buttonSize) + margin;
 
   _statusBar.GetWindowRect(&rect);
   kStatusBarSize = RECT_SIZE_Y(rect);
@@ -624,15 +545,12 @@ void CPanel::ChangeWindowSize(int xSize, int ySize)
   // kStatusBar2Size = RECT_SIZE_Y(rect);
  
   int yListViewSize = MyMax(ySize - kHeaderSize - kStatusBarSize, 0);
-  const int kStartXPos = 32;
-  if (_headerReBar)
   {
-  }
-  else
-  {
-    _headerToolBar.Move(0, 0, xSize, 0);
-    _headerComboBox.Move(kStartXPos, 2,
-        MyMax(xSize - kStartXPos - 10, kStartXPos), 0);
+    const int comboX = margin + buttonSize + margin;
+    _headerToolBar.Move(margin, (kHeaderSize - buttonSize) / 2, buttonSize, buttonSize);
+    // the height includes the drop-down list
+    _headerComboBox.Move(comboX, (kHeaderSize - comboHeight) / 2,
+        MyMax(xSize - comboX - margin, 0), comboHeight + NSnug::Scale(400));
   }
   _listView.Move(0, kHeaderSize, xSize, yListViewSize);
   _statusBar.Move(0, kHeaderSize + yListViewSize, xSize, kStatusBarSize);
@@ -645,25 +563,8 @@ bool CPanel::OnSize(WPARAM /* wParam */, int xSize, int ySize)
 {
   if (!(HWND)*this)
     return true;
-  if (_headerReBar)
-    _headerReBar.Move(0, 0, xSize, 0);
   ChangeWindowSize(xSize, ySize);
   return true;
-}
-
-bool CPanel::OnNotifyReBar(LPNMHDR header, LRESULT & /* result */)
-{
-  switch (header->code)
-  {
-    case RBN_HEIGHTCHANGE:
-    {
-      RECT rect;
-      GetWindowRect(&rect);
-      ChangeWindowSize(RECT_SIZE_X(rect), RECT_SIZE_Y(rect));
-      return false;
-    }
-  }
-  return false;
 }
 
 /*
@@ -704,13 +605,17 @@ bool CPanel::OnNotify(UINT /* controlID */, LPNMHDR header, LRESULT &result)
   }
   */
 
+  if (header->code == (UINT)NM_CUSTOMDRAW && header->hwndFrom == _headerToolBar)
+  {
+    result = NSnug::DrawToolbar((NMTBCUSTOMDRAW *)header);
+    return true;
+  }
+
   if (!_processNotify)
     return false;
 
   if (header->hwndFrom == _headerComboBox)
     return OnNotifyComboBox(header, result);
-  else if (header->hwndFrom == _headerReBar)
-    return OnNotifyReBar(header, result);
   else if (header->hwndFrom == _listView)
     return OnNotifyList(header, result);
   else if (::GetParent(header->hwndFrom) == _listView)
@@ -754,14 +659,14 @@ bool CPanel::OnCommand(unsigned code, unsigned itemID, LPARAM lParam, LRESULT &r
 void CPanel::MessageBox_Info(LPCWSTR message, LPCWSTR caption) const
   { ::MessageBoxW((HWND)*this, message, caption, MB_OK); }
 void CPanel::MessageBox_Warning(LPCWSTR message) const
-  { ::MessageBoxW((HWND)*this, message, L"7-Zip", MB_OK | MB_ICONWARNING); }
+  { ::MessageBoxW((HWND)*this, message, L"SnugZip", MB_OK | MB_ICONWARNING); }
 */
 
 void CPanel::MessageBox_Error_Caption(LPCWSTR message, LPCWSTR caption) const
   { ::MessageBoxW((HWND)*this, message, caption, MB_OK | MB_ICONSTOP); }
 
 void CPanel::MessageBox_Error(LPCWSTR message) const
-  { MessageBox_Error_Caption(message, L"7-Zip"); }
+  { MessageBox_Error_Caption(message, L"SnugZip"); }
 
 static UString ErrorHResult_To_Message(HRESULT errorCode)
 {
@@ -776,7 +681,7 @@ void CPanel::MessageBox_Error_HRESULT_Caption(HRESULT errorCode, LPCWSTR caption
 }
 
 void CPanel::MessageBox_Error_HRESULT(HRESULT errorCode) const
-  { MessageBox_Error_HRESULT_Caption(errorCode, L"7-Zip"); }
+  { MessageBox_Error_HRESULT_Caption(errorCode, L"SnugZip"); }
 
 void CPanel::MessageBox_Error_2Lines_Message_HRESULT(LPCWSTR message, HRESULT errorCode) const
 {
@@ -790,7 +695,7 @@ void CPanel::MessageBox_LastError(LPCWSTR caption) const
   { MessageBox_Error_HRESULT_Caption(GetLastError_noZero_HRESULT(), caption); }
 
 void CPanel::MessageBox_LastError() const
-  { MessageBox_LastError(L"7-Zip"); }
+  { MessageBox_LastError(L"SnugZip"); }
 
 void CPanel::MessageBox_Error_LangID(UINT resourceID) const
   { MessageBox_Error(LangString(resourceID)); }
@@ -1146,7 +1051,7 @@ void CPanel::TestArchives()
     
     extracter.ProgressDialog.CompressingMode = false;
     extracter.ProgressDialog.MainWindow = GetParent();
-    extracter.ProgressDialog.MainTitle = "7-Zip"; // LangString(IDS_APP_TITLE);
+    extracter.ProgressDialog.MainTitle = "SnugZip"; // LangString(IDS_APP_TITLE);
     extracter.ProgressDialog.MainAddTitle = title + L' ';
     
     extracter.ExtractCallbackSpec->OverwriteMode = NExtract::NOverwriteMode::kAskBefore;

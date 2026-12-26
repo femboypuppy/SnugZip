@@ -1,4 +1,5 @@
 // FileFolderPluginOpen.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -337,7 +338,7 @@ HRESULT CFfpOpen::OpenFileFolderPlugin(IInStream *inStream,
     {
       CProgressDialog &pd = t.OpenCallbackSpec->ProgressDialog;
       pd.MainWindow = parentWindow;
-      pd.MainTitle = "7-Zip"; // LangString(IDS_APP_TITLE);
+      pd.MainTitle = "SnugZip"; // LangString(IDS_APP_TITLE);
       pd.MainAddTitle = progressTitle + L' ';
       pd.WaitMode = true;
     }

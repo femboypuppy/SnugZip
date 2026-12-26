@@ -1,4 +1,5 @@
 // AboutDialog.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -7,6 +8,10 @@
 #include "../../MyVersion.h"
 
 #include "../Common/LoadCodecs.h"
+
+#include "../SnugZip/SnugZip.h"
+#include "../SnugZip/Theme.h"
+#include "../SnugZip/resource.h"
 
 #include "AboutDialog.h"
 #include "PropertyNameRes.h"
@@ -24,10 +29,8 @@ static const UInt32 kLangIDs[] =
 #define kHomePageURL TEXT("https://www.7-zip.org/")
 #define kHelpTopic "start.htm"
 
-#define LLL_(quote) L##quote
-#define LLL(quote) LLL_(quote)
-
 extern CCodecs *g_CodecsObj;
+extern HINSTANCE g_hInstance;
 
 bool CAboutDialog::OnInit()
 {
@@ -37,7 +40,7 @@ bool CAboutDialog::OnInit()
     UString s;
     g_CodecsObj->GetCodecsErrorMessage(s);
     if (!s.IsEmpty())
-      MessageBoxW(GetParent(), s, L"7-Zip", MB_ICONERROR);
+      MessageBoxW(GetParent(), s, L"SnugZip", MB_ICONERROR);
   }
   #endif
 
@@ -45,9 +48,12 @@ bool CAboutDialog::OnInit()
   LangSetWindowText(*this, IDD_ABOUT);
   LangSetDlgItems(*this, kLangIDs, Z7_ARRAY_SIZE(kLangIDs));
   #endif
-  SetItemText(IDT_ABOUT_VERSION, UString("7-Zip " MY_VERSION_CPU));
-  SetItemText(IDT_ABOUT_DATE, LLL(MY_DATE));
+  SetItemText(IDT_ABOUT_VERSION, UString("SnugZip " SNUG_VERSION));
+  SetItemText(IDT_ABOUT_DATE, UString("Based on 7-Zip " MY_VERSION_CPU ", " MY_DATE));
   
+  _logo = (HICON)::LoadImage(g_hInstance, MAKEINTRESOURCE(IDI_LOGO), IMAGE_ICON, NSnug::Scale(48), NSnug::Scale(48), 0);
+  SendItemMessage(IDC_SNUG_ABOUT_LOGO, STM_SETICON, (WPARAM)_logo, 0);
+
   NormalizePosition();
   return CModalDialog::OnInit();
 }
@@ -62,6 +68,7 @@ bool CAboutDialog::OnButtonClicked(unsigned buttonID, HWND buttonHWND)
   LPCTSTR url;
   switch (buttonID)
   {
+    case IDB_SNUG_ABOUT_WEB: url = TEXT(SNUG_URL); break;
     case IDB_ABOUT_HOMEPAGE: url = kHomePageURL; break;
     default:
       return CModalDialog::OnButtonClicked(buttonID, buttonHWND);

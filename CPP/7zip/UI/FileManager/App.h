@@ -1,4 +1,5 @@
 // App.h
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #ifndef ZIP7_INC_APP_H
 #define ZIP7_INC_APP_H
@@ -79,6 +80,10 @@ public:
   NWindows::NControl::CCommandBar _commandBar;
   #endif
   NWindows::NControl::CToolBar _toolBar;
+
+  unsigned SizeUnit;      // NSnug::ESizeUnit
+  unsigned PackSizeUnit;
+  wchar_t DecimalPoint;
 
   CDropTarget *_dropTargetSpec;
   CMyComPtr<IDropTarget> _dropTarget;
@@ -301,7 +306,8 @@ public:
   void ExtractArchives() { GetFocusedPanel().ExtractArchives(); }
   void TestArchives() { GetFocusedPanel().TestArchives(); }
 
-  void OnNotify(int ctrlID, LPNMHDR pnmh);
+  LRESULT OnNotify(int ctrlID, LPNMHDR pnmh);
+  void ThemeWasChanged();
 
   UString PrevTitle;
   void RefreshTitle(bool always = false);

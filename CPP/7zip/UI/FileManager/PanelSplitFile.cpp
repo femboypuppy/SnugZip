@@ -1,4 +1,5 @@
 // PanelSplitFile.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -320,7 +321,7 @@ void CApp::Split()
 
   CProgressDialog &progressDialog = spliter;
 
-  const UString progressWindowTitle ("7-Zip"); // LangString(IDS_APP_TITLE, 0x03000000);
+  const UString progressWindowTitle ("SnugZip"); // LangString(IDS_APP_TITLE, 0x03000000);
   const UString title = LangString(IDS_SPLITTING);
 
   progressDialog.ShowCompressionInfo = false;
@@ -558,7 +559,7 @@ void CApp::Combine()
     CProgressDialog &progressDialog = combiner;
     progressDialog.ShowCompressionInfo = false;
   
-    const UString progressWindowTitle ("7-Zip"); // LangString(IDS_APP_TITLE, 0x03000000);
+    const UString progressWindowTitle ("SnugZip"); // LangString(IDS_APP_TITLE, 0x03000000);
     const UString title = LangString(IDS_COMBINING);
     
     progressDialog.MainWindow = _window;

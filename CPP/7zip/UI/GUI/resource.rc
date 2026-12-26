@@ -1,4 +1,5 @@
-#include "../../MyVersionInfo.rc"
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
+#include "../../UI/SnugZip/VersionInfo.rc"
 // #include <winnt.h>
 
 #include "resource2.rc"
@@ -6,9 +7,9 @@
 
 #include "../FileManager/resourceGui.rc"
 
-MY_VERSION_INFO(MY_VFT_APP, "7-Zip GUI", "7zg", "7zg.exe")
+MY_VERSION_INFO(MY_VFT_APP, "SnugZip GUI", "SnugZipG", "SnugZipG.exe")
 
-IDI_ICON ICON "FM.ico"
+IDI_ICON ICON "../../UI/SnugZip/Icons/SnugZip.ico"
 
 #ifndef UNDER_CE
 1 24 MOVEABLE PURE "7zG.exe.manifest"

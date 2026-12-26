@@ -1,4 +1,5 @@
 // MenuPage.h
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
  
 #ifndef ZIP7_INC_MENU_PAGE_H
 #define ZIP7_INC_MENU_PAGE_H
@@ -21,6 +22,7 @@ struct CShellDll
 class CMenuPage: public NWindows::NControl::CPropertyPage
 {
   bool _initMode;
+  bool _modernMenu;
 
   bool _cascaded_Changed;
   bool _menuIcons_Changed;

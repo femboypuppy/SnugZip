@@ -1,3 +1,4 @@
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 #include "CompressDialogRes.h"
 #include "../../GuiCommon.rc"
 
@@ -226,7 +227,7 @@ BEGIN
     IDS_COMPRESS_SEC "sec"
     IDS_COMPRESS_NS "ns"
 
-    IDS_MEM_OPERATION_BLOCKED  "The operation was blocked by 7-Zip."
+    IDS_MEM_OPERATION_BLOCKED  "The operation was blocked by SnugZip."
 END
 
 

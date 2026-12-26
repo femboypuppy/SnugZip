@@ -1,4 +1,5 @@
-PROG = 7-zip.dll
+# Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
+PROG = SnugZipShell.dll
 DEF_FILE = Explorer.def
 CFLAGS = $(CFLAGS) \
   -DZ7_LANG \
@@ -59,6 +60,9 @@ UI_COMMON_OBJS = \
   $O\CompressCall.obj \
   $O\ExtractingFilePath.obj \
   $O\ZipRegistry.obj \
+
+SNUG_OBJS = \
+  $O\ModernMenu.obj \
 
 FM_OBJS = \
   $O\FormatUtils.obj \

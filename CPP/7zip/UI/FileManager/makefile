@@ -1,4 +1,5 @@
-PROG = 7zFM.exe
+# Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
+PROG = SnugZip.exe
 CFLAGS = $(CFLAGS) \
   -DZ7_EXTERNAL_CODECS \
 

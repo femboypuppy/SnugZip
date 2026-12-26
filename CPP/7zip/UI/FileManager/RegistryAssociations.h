@@ -1,4 +1,5 @@
 // RegistryAssociations.h
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #ifndef ZIP7_INC_REGISTRY_ASSOCIATIONS_H
 #define ZIP7_INC_REGISTRY_ASSOCIATIONS_H
@@ -17,6 +18,17 @@ namespace NRegistryAssoc {
     bool IsIt7Zip() const;
   };
 
+  CSysString GetProgId(const CSysString &ext);
+
+  LONG CreateProgId(HKEY hkey,
+      const CSysString &progId,
+      const UString &programTitle,
+      const UString &programOpenCommand,
+      const UString &iconPath, int iconIndex);
+
+  void DeleteKeyIfEmpty(HKEY hkey, const CSysString &path);
+
+  // It restores the association that was replaced by AddShellExtensionInfo()
   LONG DeleteShellExtensionInfo(HKEY hkey, const CSysString &ext);
 
   LONG AddShellExtensionInfo(HKEY hkey,

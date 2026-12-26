@@ -1,4 +1,5 @@
 // Windows/Control/PropertyPage.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -7,6 +8,10 @@
 #endif
 
 #include "PropertyPage.h"
+
+#ifdef SNUGZIP
+#include "../../7zip/UI/SnugZip/SettingsSheet.h"
+#endif
 
 extern HINSTANCE g_hInstance;
 #ifndef _UNICODE
@@ -49,6 +54,15 @@ bool CPropertyPage::OnNotify(UINT /* controlID */, LPNMHDR lParam)
   }
   return true;
 }
+
+#ifdef SNUGZIP
+
+INT_PTR MyPropertySheet(const CObjectVector<CPageInfo> &pagesInfo, HWND hwndParent, const UString &title)
+{
+  return NSnug::SettingsSheet(pagesInfo, hwndParent, title, MyProperyPageProcedure);
+}
+
+#else
 
 /*
 PROPSHEETPAGE fields depend from
@@ -161,5 +175,7 @@ INT_PTR MyPropertySheet(const CObjectVector<CPageInfo> &pagesInfo, HWND hwndPare
     return ::PropertySheetW(&sheet);
   }
 }
+
+#endif // SNUGZIP
 
 }}

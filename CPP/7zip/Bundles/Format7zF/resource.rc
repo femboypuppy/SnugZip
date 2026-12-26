@@ -1,6 +1,7 @@
-#include "../../MyVersionInfo.rc"
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
+#include "../../UI/SnugZip/VersionInfo.rc"
 
-MY_VERSION_INFO_DLL("7z Plugin" , "7z")
+MY_VERSION_INFO_DLL("7z Plugin for SnugZip" , "7z")
 
 
 0  ICON  "../../Archive/Icons/7z.ico"

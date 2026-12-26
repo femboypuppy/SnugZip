@@ -1,4 +1,5 @@
 // CompressDialog.h
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #ifndef ZIP7_INC_COMPRESS_DIALOG_H
 #define ZIP7_INC_COMPRESS_DIALOG_H
@@ -364,7 +365,7 @@ public:
 
   void MessageBoxError(LPCWSTR message)
   {
-    MessageBoxW(*this, message, L"7-Zip", MB_ICONERROR);
+    MessageBoxW(*this, message, L"SnugZip", MB_ICONERROR);
   }
 
   void ShowOptionsString();

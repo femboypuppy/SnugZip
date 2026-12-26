@@ -1,4 +1,5 @@
 // MenuPage.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -19,6 +20,10 @@
 #include "FormatUtils.h"
 #include "HelpUtils.h"
 #include "LangUtils.h"
+#include "../SnugZip/ModernMenu.h"
+#include "../SnugZip/SnugZip.h"
+#include "../SnugZip/resource.h"
+
 #include "MenuPage.h"
 #include "MenuPageRes.h"
 
@@ -159,9 +164,9 @@ bool CMenuPage::OnInit()
 
     FString &path = dll.Path;
     path = prefix;
-    path += (d == 0 ? "7-zip.dll" :
+    path += (d == 0 ? SNUG_DLL_SHELL :
         #ifdef _WIN64
-          "7-zip32.dll"
+          SNUG_DLL_SHELL32
         #else
           "7-zip64.dll"
         #endif
@@ -182,6 +187,10 @@ bool CMenuPage::OnInit()
 
   #endif
 
+
+  _modernMenu = NSnug::IsModernMenuRegistered();
+  CheckButton(IDX_SNUG_MODERN_MENU, _modernMenu);
+  EnableItem(IDX_SNUG_MODERN_MENU, NSnug::IsModernMenuAvailable());
 
   CContextMenuInfo ci;
   ci.Load();
@@ -242,7 +251,7 @@ bool CMenuPage::OnInit()
     if (menuItem.Flag == kCRC)
       s = "CRC SHA";
     else if (menuItem.Flag == kCRC_Cascaded)
-      s = "7-Zip > CRC SHA";
+      s = "SnugZip > CRC SHA";
     if (menuItem.Flag == kOpenAs
         || menuItem.Flag == kCRC
         || menuItem.Flag == kCRC_Cascaded)
@@ -290,7 +299,7 @@ bool CMenuPage::OnInit()
 
 static void ShowMenuErrorMessage(const wchar_t *m, HWND hwnd)
 {
-  MessageBoxW(hwnd, m, L"7-Zip", MB_ICONERROR);
+  MessageBoxW(hwnd, m, L"SnugZip", MB_ICONERROR);
 }
 
 #endif
@@ -317,6 +326,17 @@ LONG CMenuPage::OnApply()
   }
 
   #endif
+
+  {
+    const bool newVal = IsButtonCheckedBool(IDX_SNUG_MODERN_MENU);
+    if (newVal != _modernMenu)
+    {
+      if (!NSnug::SetModernMenu(newVal))
+        ShowMenuErrorMessage(LangString(IDS_SNUG_MODERN_FAILED), *this);
+      _modernMenu = NSnug::IsModernMenuRegistered();
+      CheckButton(IDX_SNUG_MODERN_MENU, _modernMenu);
+    }
+  }
 
   if (_cascaded_Changed
       || _menuIcons_Changed
@@ -381,6 +401,7 @@ bool CMenuPage::OnButtonClicked(unsigned buttonID, HWND buttonHWND)
     }
     #endif
 
+    case IDX_SNUG_MODERN_MENU: break;
     case IDX_SYSTEM_CASCADED_MENU: _cascaded_Changed = true; break;
     case IDX_SYSTEM_ICON_IN_MENU: _menuIcons_Changed = true; break;
     case IDX_EXTRACT_ELIM_DUP: _elimDup_Changed = true; break;

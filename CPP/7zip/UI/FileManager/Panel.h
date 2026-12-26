@@ -1,4 +1,5 @@
 // Panel.h
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #ifndef ZIP7_INC_PANEL_H
 #define ZIP7_INC_PANEL_H
@@ -26,8 +27,8 @@
 
 #include "../../../Windows/Control/ComboBox.h"
 #include "../../../Windows/Control/Edit.h"
+#include "../../../Windows/Control/ImageList.h"
 #include "../../../Windows/Control/ListView.h"
-#include "../../../Windows/Control/ReBar.h"
 #include "../../../Windows/Control/Static.h"
 #include "../../../Windows/Control/StatusBar.h"
 #include "../../../Windows/Control/ToolBar.h"
@@ -395,7 +396,6 @@ private:
 
   #endif
 
-  bool OnNotifyReBar(LPNMHDR lParam, LRESULT &result);
   bool OnNotifyComboBox(LPNMHDR lParam, LRESULT &result);
   void OnItemChanged(NMLISTVIEW *item);
   void OnNotifyActivateItems();
@@ -408,6 +408,9 @@ private:
   bool OnCustomDraw(LPNMLVCUSTOMDRAW lplvcd, LRESULT &result);
 
 
+public:
+  void LoadHeaderIcon();
+private:
   void ChangeWindowSize(int xSize, int ySize);
   HRESULT InitColumns();
   void DeleteColumn(unsigned index);
@@ -428,8 +431,8 @@ private:
 public:
   HWND _mainWindow;
 
-  NWindows::NControl::CReBar _headerReBar;
   NWindows::NControl::CToolBar _headerToolBar;
+  NWindows::NControl::CImageList _headerImages;
   NWindows::NControl::
     #ifdef UNDER_CE
     CComboBox

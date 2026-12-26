@@ -1,4 +1,5 @@
 // SettingsPage.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -364,7 +365,7 @@ LONG CSettingsPage::OnApply()
         s.Add_LF();
         s += "Are you sure you want set that unsafe value for memory usage?";
         
-        int res = MessageBoxW(*this, s, L"7-Zip", MB_YESNOCANCEL | MB_ICONQUESTION);
+        int res = MessageBoxW(*this, s, L"SnugZip", MB_YESNOCANCEL | MB_ICONQUESTION);
         if (res != IDYES)
           needSave = false;
       }

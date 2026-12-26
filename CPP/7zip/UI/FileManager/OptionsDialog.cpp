@@ -1,4 +1,5 @@
 // OptionsDialog.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -20,6 +21,9 @@
 #include "SystemPage.h"
 #include "SystemPageRes.h"
 
+#include "../SnugZip/AppearancePage.h"
+#include "../SnugZip/resource.h"
+
 #include "App.h"
 #include "LangUtils.h"
 #include "MyLoadMenu.h"
@@ -37,11 +41,13 @@ void OptionsDialog(HWND hwndOwner, HINSTANCE /* hInstance */)
   CEditPage editPage;
   CSettingsPage settingsPage;
   CLangPage langPage;
+  CAppearancePage appearancePage;
 
   CObjectVector<NControl::CPageInfo> pages;
   BIG_DIALOG_SIZE(200, 200);
 
   const UINT pageIDs[] = {
+      IDD_SNUG_APPEARANCE,
       SIZED_DIALOG(IDD_SYSTEM),
       SIZED_DIALOG(IDD_MENU),
       SIZED_DIALOG(IDD_FOLDERS),
@@ -49,7 +55,7 @@ void OptionsDialog(HWND hwndOwner, HINSTANCE /* hInstance */)
       SIZED_DIALOG(IDD_SETTINGS),
       SIZED_DIALOG(IDD_LANG) };
 
-  NControl::CPropertyPage *pagePointers[] = { &systemPage,  &menuPage, &foldersPage, &editPage, &settingsPage, &langPage };
+  NControl::CPropertyPage *pagePointers[] = { &appearancePage, &systemPage,  &menuPage, &foldersPage, &editPage, &settingsPage, &langPage };
   
   for (unsigned i = 0; i < Z7_ARRAY_SIZE(pageIDs); i++)
   {

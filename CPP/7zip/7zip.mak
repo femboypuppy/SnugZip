@@ -1,3 +1,4 @@
+# Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 OBJS = \
   $O\StdAfx.obj \
   $(CURRENT_OBJS) \
@@ -11,6 +12,7 @@ OBJS = \
   $(EXPLORER_OBJS) \
   $(FM_OBJS) \
   $(GUI_OBJS) \
+  $(SNUG_OBJS) \
   $(AR_COMMON_OBJS) \
   $(AR_OBJS) \
   $(7Z_OBJS) \
@@ -167,6 +169,11 @@ $(GUI_OBJS): ../../UI/GUI/$(*B).cpp
 	$(COMPL)
 !ENDIF
 
+!IFDEF SNUG_OBJS
+$(SNUG_OBJS): ../../UI/SnugZip/$(*B).cpp
+	$(COMPL)
+!ENDIF
+
 !IFDEF C_OBJS
 $(C_OBJS): ../../../../C/$(*B).c
 	$(COMPL_O2)
@@ -197,6 +204,8 @@ $(C_OBJS): ../../../../C/$(*B).c
 {../../UI/FileManager}.cpp{$O}.obj::
 	$(COMPLB)
 {../../UI/GUI}.cpp{$O}.obj::
+	$(COMPLB)
+{../../UI/SnugZip}.cpp{$O}.obj::
 	$(COMPLB)
 
 

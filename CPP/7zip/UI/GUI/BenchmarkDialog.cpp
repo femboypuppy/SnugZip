@@ -1,4 +1,5 @@
 // BenchmarkDialog.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -367,7 +368,7 @@ public:
   }
   void MessageBoxError(LPCWSTR message)
   {
-    MessageBoxW(*this, message, L"7-Zip", MB_ICONERROR);
+    MessageBoxW(*this, message, L"SnugZip", MB_ICONERROR);
   }
   void MessageBoxError_Status(LPCWSTR message)
   {

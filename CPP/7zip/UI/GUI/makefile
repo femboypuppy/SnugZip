@@ -1,6 +1,8 @@
-PROG = 7zG.exe
+# Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
+PROG = SnugZipG.exe
 CFLAGS = $(CFLAGS) \
   -DZ7_LANG \
+  -DSNUGZIP \
   -DZ7_EXTERNAL_CODECS \
 
 !IFDEF UNDER_CE
@@ -9,6 +11,10 @@ LIBS = $(LIBS) ceshell.lib Commctrl.lib
 LIBS = $(LIBS) comctl32.lib htmlhelp.lib comdlg32.lib gdi32.lib
 CFLAGS = $(CFLAGS) -DZ7_DEVICE_FILE
 !ENDIF
+
+SNUG_OBJS = \
+  $O\SnugSettings.obj \
+  $O\Theme.obj \
 
 GUI_OBJS = \
   $O\BenchmarkDialog.obj \

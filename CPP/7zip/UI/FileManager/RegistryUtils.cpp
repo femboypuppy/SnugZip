@@ -1,4 +1,5 @@
 // RegistryUtils.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -11,7 +12,7 @@
 using namespace NWindows;
 using namespace NRegistry;
 
-#define REG_PATH_7Z TEXT("Software") TEXT(STRING_PATH_SEPARATOR) TEXT("7-Zip")
+#define REG_PATH_7Z TEXT("Software") TEXT(STRING_PATH_SEPARATOR) TEXT("SnugZip")
 
 static LPCTSTR const kCUBasePath = REG_PATH_7Z;
 static LPCTSTR const kCU_FMPath = REG_PATH_7Z TEXT(STRING_PATH_SEPARATOR) TEXT("FM");
@@ -135,12 +136,7 @@ void CFmSettings::Load()
 {
   ShowDots = false;
   ShowRealFileIcons = false;
-  /* if (FullRow == false), we can use mouse click on another columns
-     to select group of files. We need to implement additional
-     way to select files in any column as in Explorer.
-     Then we can enable (FullRow == true) default mode. */
-  // FullRow = true;
-  FullRow = false;
+  FullRow = true;
   ShowGrid = false;
   SingleClick = false;
   AlternativeSelection = false;

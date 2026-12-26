@@ -1,3 +1,4 @@
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 #include "resource.h"
 
 STRINGTABLE
@@ -16,4 +17,4 @@ BEGIN
   IDS_SELECT_FILES         "You must select one or more files"
 END
 
-IDB_MENU_LOGO  BITMAP  "../../UI/Explorer/MenuLogo.bmp"
+IDB_MENU_LOGO  ICON  "../../UI/SnugZip/Icons/SnugZip.ico"

@@ -1,4 +1,5 @@
 // PanelListNotify.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -14,6 +15,9 @@
 #include "../../PropID.h"
 
 #include "App.h"
+#include "../SnugZip/SizeUnits.h"
+#include "../SnugZip/Theme.h"
+
 #include "Panel.h"
 #include "FormatUtils.h"
 
@@ -485,7 +489,14 @@ LRESULT CPanel::SetItemText(LVITEMW &item)
   {
     UInt64 v = 0;
     ConvertPropVariantToUInt64(prop, v);
-    ConvertSizeToString(v, text);
+    const unsigned unit =
+        propID == kpidSize ? g_App.SizeUnit :
+        propID == kpidPackSize ? g_App.PackSizeUnit :
+        (unsigned)NSnug::kUnit_Bytes;
+    if (unit != NSnug::kUnit_Bytes && item.cchTextMax >= (int)NSnug::kSizeStringMax)
+      NSnug::FormatSize(v, unit, g_App.DecimalPoint, text);
+    else
+      ConvertSizeToString(v, text);
   }
   else if (prop.vt == VT_BSTR)
   {
@@ -718,7 +729,7 @@ bool CPanel::OnCustomDraw(LPNMLVCUSTOMDRAW lplvcd, LRESULT &result)
     if (_mySelectMode)
     {
       if (realIndex != kParentIndex && _selectedStatusVector[realIndex])
-       lplvcd->clrTextBk = RGB(255, 192, 192);
+       lplvcd->clrTextBk = NSnug::Palette().Marked;
     }
 
     if (_markDeletedItems && _thereAreDeletedItems)

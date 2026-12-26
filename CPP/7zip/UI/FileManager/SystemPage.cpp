@@ -1,4 +1,5 @@
 // SystemPage.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -20,6 +21,11 @@
 #include "IFolder.h"
 #include "LangUtils.h"
 #include "PropertyNameRes.h"
+#include "../SnugZip/AppRegistration.h"
+#include "../SnugZip/SnugZip.h"
+#include "../SnugZip/Theme.h"
+#include "../SnugZip/resource.h"
+
 #include "SystemPage.h"
 #include "SystemPageRes.h"
 
@@ -36,17 +42,19 @@ static const UInt32 kLangIDs[] =
 };
 #endif
 
+static const unsigned kOpensWithColumn = NUM_EXT_GROUPS + 1;
+
 #define kSystemTopic "FM/options.htm#system"
 
 CSysString CModifiedExtInfo::GetString() const
 {
   const char *s;
   if (State == kExtState_7Zip)
-    s = "7-Zip";
+    s = "SnugZip";
   else if (State == kExtState_Clear)
     s = "";
   else if (Other7Zip)
-    s = "[7-Zip]";
+    s = "[SnugZip]";
   else
     return ProgramKey;
   return CSysString (s);
@@ -167,11 +175,11 @@ bool CSystemPage::OnInit()
   _listView.SetExtendedListViewStyle(newFlags, newFlags);
 
   _numIcons = 0;
-  _imageList.Create(16, 16, ILC_MASK | ILC_COLOR32, 0, 0);
+  _imageList.Create(NSnug::Scale(16), NSnug::Scale(16), ILC_MASK | ILC_COLOR32, 0, 0);
 
   _listView.SetImageList(_imageList, LVSIL_SMALL);
 
-  _listView.InsertColumn(0, LangString(IDS_PROP_FILE_TYPE), 80);
+  _listView.InsertColumn(0, LangString(IDS_PROP_FILE_TYPE), NSnug::Scale(80));
 
   UString s;
 
@@ -206,7 +214,7 @@ bool CSystemPage::OnInit()
 
   LV_COLUMNW ci;
   ci.mask = LVCF_TEXT | LVCF_FMT | LVCF_WIDTH | LVCF_SUBITEM;
-  ci.cx = 152;
+  ci.cx = NSnug::Scale(110);
   ci.fmt = LVCFMT_CENTER;
   ci.pszText = s.Ptr_non_const();
   ci.iSubItem = 1;
@@ -220,6 +228,13 @@ bool CSystemPage::OnInit()
     _listView.InsertColumn(2, &ci);
   }
   #endif
+
+  ci.cx = NSnug::Scale(170);
+  ci.fmt = LVCFMT_LEFT;
+  LangString(IDS_SNUG_OPENS_WITH, s);
+  ci.pszText = s.Ptr_non_const();
+  ci.iSubItem = kOpensWithColumn;
+  _listView.InsertColumn(kOpensWithColumn, &ci);
 
   _extDB.Read();
   _items.Clear();
@@ -256,6 +271,7 @@ bool CSystemPage::OnInit()
     const int itemIndex = _listView.InsertItem(&item);
     for (g = 0; g < NUM_EXT_GROUPS; g++)
       _listView.SetSubItem((unsigned)itemIndex, 1 + g, texts[g]);
+    _listView.SetSubItem((unsigned)itemIndex, kOpensWithColumn, NSnug::GetDefaultAppName(extInfo.Ext));
     _items.Add(assoc);
   }
   
@@ -270,7 +286,7 @@ static UString GetProgramCommand()
 {
   UString s ('\"');
   s += fs2us(NDLL::GetModuleDirPrefix());
-  s += "7zFM.exe\" \"%1\"";
+  s += SNUG_EXE_FM "\" \"%1\"";
   return s;
 }
 
@@ -312,10 +328,10 @@ LONG CSystemPage::OnApply()
         
         if (res == 0)
           res = res2;
-        if (res2 == 0)
-          mi.OldState = mi.State;
-        
-        mi.State = mi.OldState;
+        // another program can be restored
+        mi.ReadFromRegistry(key, GetSystemString(extInfo.Ext));
+        mi.SetState(extInfo.Plugins[0].IconPath);
+        mi.ImageIndex = AddIcon(mi.IconPath, mi.IconIndex);
         RefreshListItem(g, listIndex);
       }
     }
@@ -325,12 +341,15 @@ LONG CSystemPage::OnApply()
   SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
   #endif
 
+  FOR_VECTOR (i, _extDB.Exts)
+    _listView.SetSubItem(i, kOpensWithColumn, NSnug::GetDefaultAppName(_extDB.Exts[i].Ext));
+
   WasChanged = true;
 
   _needSave = false;
   
   if (res != 0)
-    MessageBoxW(*this, NError::MyFormatMessage(res), L"7-Zip", MB_ICONERROR);
+    MessageBoxW(*this, NError::MyFormatMessage(res), L"SnugZip", MB_ICONERROR);
   
   return PSNRET_NOERROR;
 }
@@ -351,6 +370,9 @@ bool CSystemPage::OnButtonClicked(unsigned buttonID, HWND buttonHWND)
       _listView.SelectAll();
       return true;
     */
+    case IDB_SNUG_DEFAULT_APPS:
+      NSnug::OpenDefaultAppsSettings(*this);
+      return true;
     case IDB_SYSTEM_CURRENT:
     case IDB_SYSTEM_ALL:
       ChangeState(buttonID == IDB_SYSTEM_CURRENT ? 0 : 1);

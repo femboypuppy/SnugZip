@@ -1,4 +1,5 @@
 // DLLExportsExplorer.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 //
 // Notes:
 // Win2000:
@@ -38,19 +39,20 @@
 
 #include "../FileManager/IFolder.h"
 
+#include "../SnugZip/SnugZip.h"
+
 #include "ContextMenu.h"
 
-static LPCTSTR const k_ShellExtName = TEXT("7-Zip Shell Extension");
+static LPCTSTR const k_ShellExtName = TEXT("SnugZip Shell Extension");
 static LPCTSTR const k_Approved = TEXT("Software\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved");
 
-// {23170F69-40C1-278A-1000-000100020000}
-static LPCTSTR const k_Clsid = TEXT("{23170F69-40C1-278A-1000-000100020000}");
+static LPCTSTR const k_Clsid = TEXT(SNUG_CLSID_CLASSIC_STR);
 
+// SNUG_CLSID_CLASSIC_STR and SNUG_CLSID_MODERN_STR
 Z7_DEFINE_GUID(CLSID_CZipContextMenu,
-    k_7zip_GUID_Data1,
-    k_7zip_GUID_Data2,
-    k_7zip_GUID_Data3_Common,
-    0x10, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x00);
+    0x6E1B7A0C, 0x52D4, 0x4C1F, 0x9B, 0x7E, 0x3A, 0x5D, 0x0C, 0x8F, 0x41, 0xA1);
+Z7_DEFINE_GUID(CLSID_CZipContextMenu_Modern,
+    0x6E1B7A0C, 0x52D4, 0x4C1F, 0x9B, 0x7E, 0x3A, 0x5D, 0x0C, 0x8F, 0x41, 0xA2);
 
 using namespace NWindows;
 
@@ -177,7 +179,8 @@ STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv)
 {
   ODS("In DllGetClassObject\r\n");
   *ppv = NULL;
-  if (IsEqualIID(rclsid, CLSID_CZipContextMenu))
+  if (IsEqualIID(rclsid, CLSID_CZipContextMenu)
+      || IsEqualIID(rclsid, CLSID_CZipContextMenu_Modern))
   {
     CShellExtClassFactory *cf;
     try

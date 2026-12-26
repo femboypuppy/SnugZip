@@ -1,4 +1,5 @@
 // Windows/Control/Dialog.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -9,6 +10,13 @@
 #endif
 
 #include "Dialog.h"
+
+#ifdef SNUGZIP
+#include "../../7zip/UI/SnugZip/Theme.h"
+#define SNUG_THEME_THREAD  NSnug::ThemeCurrentThread();
+#else
+#define SNUG_THEME_THREAD
+#endif
 
 extern HINSTANCE g_hInstance;
 #ifndef _UNICODE
@@ -388,6 +396,7 @@ void CDialog::NormalizePosition()
 
 bool CModelessDialog::Create(LPCTSTR templateName, HWND parentWindow)
 {
+  SNUG_THEME_THREAD
   const HWND aHWND = CreateDialogParam(g_hInstance, templateName, parentWindow, DialogProcedure, (LPARAM)this);
   if (!aHWND)
     return false;
@@ -397,6 +406,7 @@ bool CModelessDialog::Create(LPCTSTR templateName, HWND parentWindow)
 
 INT_PTR CModalDialog::Create(LPCTSTR templateName, HWND parentWindow)
 {
+  SNUG_THEME_THREAD
   return DialogBoxParam(g_hInstance, templateName, parentWindow, DialogProcedure, (LPARAM)this);
 }
 
@@ -404,6 +414,7 @@ INT_PTR CModalDialog::Create(LPCTSTR templateName, HWND parentWindow)
 
 bool CModelessDialog::Create(LPCWSTR templateName, HWND parentWindow)
 {
+  SNUG_THEME_THREAD
   HWND aHWND;
   if (g_IsNT)
     aHWND = CreateDialogParamW(g_hInstance, templateName, parentWindow, DialogProcedure, (LPARAM)this);
@@ -428,6 +439,7 @@ bool CModelessDialog::Create(LPCWSTR templateName, HWND parentWindow)
 
 INT_PTR CModalDialog::Create(LPCWSTR templateName, HWND parentWindow)
 {
+  SNUG_THEME_THREAD
   if (g_IsNT)
     return DialogBoxParamW(g_hInstance, templateName, parentWindow, DialogProcedure, (LPARAM)this);
   AString name;

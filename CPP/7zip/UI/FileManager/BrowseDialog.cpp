@@ -1,4 +1,5 @@
 // BrowseDialog.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
  
 #include "StdAfx.h"
 
@@ -57,7 +58,7 @@ using namespace NFind;
 
 static void MessageBox_Error_Global(HWND wnd, const wchar_t *message)
 {
-  ::MessageBoxW(wnd, message, L"7-Zip", MB_ICONERROR);
+  ::MessageBoxW(wnd, message, L"SnugZip", MB_ICONERROR);
 }
 
 #ifdef USE_MY_BROWSE_DIALOG

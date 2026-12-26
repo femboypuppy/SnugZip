@@ -1,4 +1,5 @@
 // Main.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -79,6 +80,7 @@ typedef PROCESS_MEMORY_COUNTERS *PPROCESS_MEMORY_COUNTERS;
 #include "../../../../C/7zVersion.h"
 #else
 #include "../../MyVersion.h"
+#include "../SnugZip/SnugZip.h"
 #endif
 
 using namespace NWindows;
@@ -123,7 +125,7 @@ DECLARE_AND_SET_CLIENT_VERSION_VAR
 #endif
 
 
-static const char * const kCopyrightString = "\n7-Zip"
+static const char * const kCopyrightString = "\nSnugZip " SNUG_VERSION ", based on 7-Zip"
   PROG_POSTFIX_2
   " " MY_VERSION_CPU
   " : " MY_COPYRIGHT_DATE "\n";
@@ -209,7 +211,7 @@ static const char * const kHelpString =
 
 static const char * const kEverythingIsOk = "Everything is Ok";
 static const char * const kUserErrorMessage = "Incorrect command line";
-static const char * const kNoFormats = "7-Zip cannot find the code that works with archives.";
+static const char * const kNoFormats = "SnugZip cannot find the code that works with archives.";
 static const char * const kUnsupportedArcTypeMessage = "Unsupported archive type";
 // static const char * const kUnsupportedUpdateArcType = "Can't create archive for that type";
 

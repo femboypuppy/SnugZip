@@ -1,6 +1,7 @@
-; 7-zip.def
+; Explorer.def
+; Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
-LIBRARY "7-zip"
+LIBRARY "SnugZipShell"
 
 EXPORTS
   DllCanUnloadNow PRIVATE

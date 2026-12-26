@@ -1,4 +1,5 @@
 // CompressCall2.cpp
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -74,7 +75,7 @@ UString GetQuotedString(const UString &s)
 
 static void ErrorMessage(LPCWSTR message)
 {
-  MessageBoxW(g_HWND, message, L"7-Zip", MB_ICONERROR);
+  MessageBoxW(g_HWND, message, L"SnugZip", MB_ICONERROR);
 }
 
 static void ErrorMessageHRESULT(HRESULT res)
