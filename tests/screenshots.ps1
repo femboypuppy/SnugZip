@@ -8,6 +8,8 @@ public static class Shot {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   // The part of light pixels in the lightest band of the window, and its position. Text gives about 0.2,
   // a light menu bar, header or row of buttons gives more than 0.4.
@@ -42,6 +44,13 @@ Remove-Item -ErrorAction Ignore "$data\backup.*"
 $lightParts = @()
 function Save($Name, $Hwnd) {
   Start-Sleep -Milliseconds 900
+  # another window in front would be in the picture, and it would get the keys
+  $front = [uint32]0
+  [Shot]::GetWindowThreadProcessId([Shot]::GetForegroundWindow(), [ref]$front) | Out-Null
+  if ($front -ne $p.Id) {
+    Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Format-Table Id, Name, MainWindowTitle | Out-Host
+    throw "$Name is behind a window of process $front ($((Get-Process -Id $front).Name))"
+  }
   $r = New-Object Shot+RECT
   if (-not [Shot]::GetWindowRect($Hwnd, [ref]$r)) { throw "no window for $Name" }
   $b = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
@@ -73,6 +82,8 @@ function Start-App($Exe, $Arguments) {
   $p
 }
 
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep 1
 $key = 'HKCU:\Software\SnugZip\FM'
 New-Item -Force $key | Out-Null
 foreach ($theme in 'light', 'dark') {
