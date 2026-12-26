@@ -52,7 +52,12 @@ function Save($Name, $Width = 1000, $Height = 660) {
     $top = 0
     $light = [Shot]::LightestBand($b, [Math]::Min($Width, 1000), [Math]::Min($Height, 700), [ref]$top)
     '{0}: {1:P0} light at y={2}' -f $Name, $light, $top | Out-Host
-    if ($light -gt 0.35) { $script:lightParts += $Name }
+    if ($light -gt 0.35) {
+      $script:lightParts += $Name
+      for ($y = [Math]::Max($top - 16, 0); $y -lt $top + 24; $y += 3) {
+        "  y=$y " + ((8, 100, 200, 300, 500, 700, 900 | ForEach-Object { "x=$_ " + $b.GetPixel($_, $y).Name }) -join '  ') | Out-Host
+      }
+    }
   }
   $g.Dispose(); $b.Dispose()
 }
