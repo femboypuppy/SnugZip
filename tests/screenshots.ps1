@@ -94,28 +94,38 @@ function Start-App($Exe, $Arguments) {
   $p
 }
 
-(New-Object -ComObject Shell.Application).MinimizeAll()
-Start-Sleep 1
 $key = 'HKCU:\Software\SnugZip\FM'
 New-Item -Force $key | Out-Null
 foreach ($theme in 'light', 'dark') {
-  Set-ItemProperty $key Theme ([int]($theme -eq 'dark') + 1) -Type DWord
-  $p = Start-App SnugZip.exe "`"$data\backup.7z`""
-  $h = $p.MainWindowHandle
-  Save "$theme-1-main" $h
-  Send '%t'; Save "$theme-2-menu" $h; Send '{ESC}{ESC}'
-  Send '%t'; Send 'o'; Save "$theme-3-appearance" $h
-  Send '^{PGDN}'; Save "$theme-4-associations" $h
-  Send '^{PGDN}'; Save "$theme-5-contextmenu" $h
-  Send '{ESC}'
-  Send '%h'; Send 'a'; Save "$theme-6-about" $h
-  Send '{ESC}'
-  $p.CloseMainWindow() | Out-Null
-  if (-not $p.WaitForExit(5000)) { $p.Kill() }
+  # Windows can open another window in the middle, for example on a new machine. Then the pictures are made again
+  for ($attempt = 1; ; $attempt++) {
+    (New-Object -ComObject Shell.Application).MinimizeAll()
+    Start-Sleep 1
+    try {
+      Set-ItemProperty $key Theme ([int]($theme -eq 'dark') + 1) -Type DWord
+      $p = Start-App SnugZip.exe "`"$data\backup.7z`""
+      $h = $p.MainWindowHandle
+      Save "$theme-1-main" $h
+      Send '%t'; Save "$theme-2-menu" $h; Send '{ESC}{ESC}'
+      Send '%t'; Send 'o'; Save "$theme-3-appearance" $h
+      Send '^{PGDN}'; Save "$theme-4-associations" $h
+      Send '^{PGDN}'; Save "$theme-5-contextmenu" $h
+      Send '{ESC}'
+      Send '%h'; Send 'a'; Save "$theme-6-about" $h
+      Send '{ESC}'
+      $p.CloseMainWindow() | Out-Null
+      if (-not $p.WaitForExit(5000)) { $p.Kill() }
 
-  $p = Start-App SnugZipG.exe "a -ad `"$data\new.7z`" `"$data\Notes`""
-  Save "$theme-7-add" $p.MainWindowHandle
-  $p.Kill()
+      $p = Start-App SnugZipG.exe "a -ad `"$data\new.7z`" `"$data\Notes`""
+      Save "$theme-7-add" $p.MainWindowHandle
+      $p.Kill()
+      break
+    } catch {
+      if ($attempt -eq 3 -or "$_" -notmatch 'is behind a window') { throw }
+      "$_. Trying again" | Out-Host
+      $p | Stop-Process -Force -ErrorAction Ignore
+    }
+  }
 }
 Remove-Item -Recurse -Force $data
 if ($lightParts) { throw "Light parts in the dark theme: $lightParts" }
