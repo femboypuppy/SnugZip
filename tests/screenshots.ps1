@@ -11,6 +11,20 @@ public static class Shot {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  static IntPtr FindList(IntPtr h) {
+    IntPtr list = FindWindowExW(h, IntPtr.Zero, "SysListView32", null);
+    for (IntPtr c = IntPtr.Zero; list == IntPtr.Zero && (c = FindWindowExW(h, c, null, null)) != IntPtr.Zero;)
+      list = FindList(c);
+    return list;
+  }
+  public static int RowHeight(IntPtr window) {
+    IntPtr list = FindList(window);
+    if (list == IntPtr.Zero) throw new Exception("no file list");
+    Func<int, int> height = n => (int)(SendMessageW(list, 0x1040 /* LVM_APPROXIMATEVIEWRECT */, (IntPtr)n, (IntPtr)(-1)).ToInt64() >> 16) & 0xFFFF;
+    return height(2) - height(1);
+  }
   // The part of light pixels in the lightest band of the window, and its position. Text gives about 0.2,
   // a light menu bar, header or row of buttons gives more than 0.4.
   public static double LightestBand(Bitmap b, int width, int height, out int top) {
@@ -105,6 +119,10 @@ foreach ($theme in 'light', 'dark') {
       Set-ItemProperty $key Theme ([int]($theme -eq 'dark') + 1) -Type DWord
       $p = Start-App SnugZip.exe "`"$data\backup.7z`""
       $h = $p.MainWindowHandle
+      # Windows draws small icons (16 pixels) as high as the row. In a higher row, a part of the next icon is visible
+      $row = [Shot]::RowHeight($h)
+      "row height: $row" | Out-Host
+      if ($row -lt 16 -or $row -gt 22) { throw "wrong row height: $row" }
       Save "$theme-1-main" $h
       Send '%t'; Save "$theme-2-menu" $h; Send '{ESC}{ESC}'
       Send '%t'; Send 'o'; Save "$theme-3-appearance" $h
