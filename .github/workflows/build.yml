@@ -98,7 +98,10 @@ jobs:
       - name: Screenshots, and light parts in the dark theme
         if: always()
         shell: pwsh
-        run: tests\screenshots.ps1 -Dir portable -Out screenshots
+        run: |
+          # the setup page of Windows 11 covers the screen of the ARM64 runner
+          Stop-Process -Name WWAHost -Force -ErrorAction Ignore
+          tests\screenshots.ps1 -Dir portable -Out screenshots
       - uses: actions/upload-artifact@v7
         if: always()
         with:
