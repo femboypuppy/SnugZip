@@ -1,0 +1,8 @@
+// Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
+#include "../../UI/SnugZip/VersionInfo.rc"
+
+MY_VERSION_INFO_APP("SnugZip Console" , "7z")
+
+#ifndef UNDER_CE
+1  24  MOVEABLE PURE   "Console.manifest"
+#endif

@@ -1,0 +1,10 @@
+; Explorer.def
+; Modified for SnugZip, 2026-12-26. See MODIFICATIONS.md
+
+LIBRARY "SnugZipShell"
+
+EXPORTS
+  DllCanUnloadNow PRIVATE
+  DllGetClassObject PRIVATE
+  DllRegisterServer PRIVATE
+  DllUnregisterServer PRIVATE

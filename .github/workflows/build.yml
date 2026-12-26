@@ -1,0 +1,110 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+  INNO_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Size units
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -o size_units tests/size_units_test.cpp
+          ./size_units
+      - name: Changed upstream files have a dated notice
+        run: |
+          version=$(sed -n 's/^#define MY_VERSION_NUMBERS "\(.*\)"/\1/p' C/7zVersion.h)
+          git fetch --no-tags https://github.com/ip7z/7zip "refs/tags/$version:refs/tags/$version"
+          python3 tools/mark_modified.py --check
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile
+        shell: cmd
+        run: tools\build.cmd ${{ matrix.arch }}
+      - name: Test
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: tests\smoke.ps1 -Dir dist\x64
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $setup = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest $env:INNO_URL -OutFile $setup
+          if ((Get-FileHash $setup).Hash -ne $env:INNO_SHA256) { throw 'wrong hash of Inno Setup' }
+          $p = Start-Process -PassThru -Wait $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$env:RUNNER_TEMP\inno`""
+          if ($p.ExitCode) { throw "Inno Setup: $($p.ExitCode)" }
+      - name: Package
+        shell: pwsh
+        run: tools\package.ps1 -Arch ${{ matrix.arch }} -Iscc "$env:RUNNER_TEMP\inno\ISCC.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SnugZip-${{ matrix.arch }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  test:
+    name: Install on ${{ matrix.os }}
+    needs: windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, arch: x64 }
+          - { os: windows-11-arm, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: SnugZip-${{ matrix.arch }}
+          path: dist/release
+      - name: Portable ZIP
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item dist\release\*portable.zip) portable
+          tests\smoke.ps1 -Dir portable
+      - name: Install and uninstall
+        shell: pwsh
+        run: tests\installer.ps1 -Setup (Get-Item dist\release\*setup.exe)
+      - name: Screenshots, and light parts in the dark theme
+        if: always()
+        shell: pwsh
+        run: |
+          # the setup page of Windows 11 covers the screen of the ARM64 runner
+          Stop-Process -Name WWAHost -Force -ErrorAction Ignore
+          tests\screenshots.ps1 -Dir portable -Out screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.arch }}
+          path: screenshots
+          if-no-files-found: ignore

@@ -1,0 +1,42 @@
+# Building SnugZip
+
+You need Windows 10 or 11 and Visual Studio 2022 or later (Build Tools are enough) with "Desktop development with C++" and a Windows SDK.
+For ARM64, add the "MSVC ARM64 build tools" and "C++ Clang tools for Windows".
+
+```bat
+tools\build.cmd x64
+```
+
+The programs go to `dist\x64`. Use `arm64` for ARM64. The script calls the original `nmake` makefiles of 7-Zip, so you can also build one program:
+
+```bat
+cd CPP\7zip\UI\FileManager
+nmake PLATFORM=x64
+```
+
+## Tests
+
+```powershell
+tests\smoke.ps1 -Dir dist\x64
+```
+
+`tests\installer.ps1` installs and removes SnugZip. Use it only on a test machine.
+
+## Installer and portable ZIP
+
+Install [Inno Setup](https://jrsoftware.org/isdl.php) 6.6 or later, then:
+
+```powershell
+tools\package.ps1 -Arch x64
+```
+
+The files go to `dist\release`.
+
+## Icons
+
+`assets/make_icons.py` makes all icons from its own drawings. It needs Python 3 with Pillow, and `rsvg-convert`.
+
+## Release
+
+1. Set the version in `CPP/7zip/UI/SnugZip/SnugZip.h`, and describe it in `CHANGELOG.md`.
+2. Push the tag `v<version>`. GitHub Actions builds and tests everything, and publishes the release with checksums and the source archive.

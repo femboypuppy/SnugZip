@@ -1,0 +1,22 @@
+// SnugSettings.h : the settings that upstream 7-Zip doesn't have
+
+#ifndef SNUGZIP_INC_SNUG_SETTINGS_H
+#define SNUGZIP_INC_SNUG_SETTINGS_H
+
+namespace NSnug {
+
+struct CSnugSettings
+{
+  unsigned Theme;         // ETheme
+  unsigned SizeUnit;      // ESizeUnit
+  unsigned PackSizeUnit;  // ESizeUnit
+
+  void Load();
+  void Save() const;
+
+  static unsigned ReadTheme();
+};
+
+}
+
+#endif
