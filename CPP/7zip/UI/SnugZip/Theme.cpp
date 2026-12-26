@@ -414,7 +414,7 @@ static LRESULT CALLBACK GroupBoxProc(HWND hwnd, UINT message, WPARAM wParam, LPA
         FillRectColor(dc, back, g_Palette.Chrome);
         ::SetBkMode(dc, TRANSPARENT);
         ::SetTextColor(dc, ::IsWindowEnabled(hwnd) ? g_Palette.Text : g_Palette.TextDim);
-        ::DrawTextW(dc, s, -1, &textRect, DT_SINGLELINE);
+        ::DrawTextW(dc, s, -1, &textRect, DT_SINGLELINE | DT_NOCLIP);
       }
       ::SelectObject(dc, oldFont);
       ::EndPaint(hwnd, &ps);

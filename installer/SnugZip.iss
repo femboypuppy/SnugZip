@@ -4,7 +4,7 @@
   #error Use tools\package.ps1
 #endif
 #define Bin "..\dist\" + Arch
-#define Menu "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\SnugZipMenu.ps1"" -Action"
+#define Menu "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File """"{app}\SnugZipMenu.ps1"""" -Action"
 #define PowerShell "{sys}\WindowsPowerShell\v1.0\powershell.exe"
 
 [Setup]
