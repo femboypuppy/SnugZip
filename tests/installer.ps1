@@ -1,7 +1,7 @@
 # Installs and uninstalls SnugZip silently, and checks that an installed 7-Zip doesn't change.
 # It changes the computer: use it only on a test machine.
-# usage: tests\installer.ps1 -Setup <setup.exe> [-Screenshots <dir>]
-param([Parameter(Mandatory)][string]$Setup, [string]$Screenshots)
+# usage: tests\installer.ps1 -Setup <setup.exe>
+param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
 $dir = "$env:ProgramFiles\SnugZip"
 $log = Join-Path ([IO.Path]::GetTempPath()) 'snugzip-setup.log'
@@ -42,7 +42,6 @@ try {
     $clsid = [Guid]'6E1B7A0C-52D4-4C1F-9B7E-3A5D0C8F41A2'
     Assert ([Activator]::CreateInstance([Type]::GetTypeFromCLSID($clsid))) 'Windows 11 context menu starts'
   }
-  if ($Screenshots) { & "$PSScriptRoot\screenshots.ps1" -Dir $dir -Out $Screenshots }
 } catch {
   Get-Content $log -Tail 30
   # Setup hides the errors of this script

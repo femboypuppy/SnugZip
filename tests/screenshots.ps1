@@ -1,9 +1,9 @@
-# Makes pictures of the main windows in both themes. usage: tests\screenshots.ps1 -Dir <program dir> -Out <dir>
+# Makes pictures of the main windows in both themes, and finds light parts in the dark theme. usage: tests\screenshots.ps1 -Dir <program dir> -Out <dir>
 param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-Add-Type @'
-using System; using System.Runtime.InteropServices;
+Add-Type -ReferencedAssemblies System.Drawing.Common, System.Drawing.Primitives @'
+using System; using System.Drawing; using System.Runtime.InteropServices;
 public static class Shot {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -11,6 +11,21 @@ public static class Shot {
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  // The part of light pixels in the lightest band of the window, and its position. Text gives about 0.2,
+  // a light menu bar, header or row of buttons gives more than 0.4.
+  public static double LightestBand(Bitmap b, int width, int height, out int top) {
+    const int band = 8;
+    double max = 0; top = 0;
+    for (int y = 8; y + band <= height - 10; y += band) {
+      int light = 0, all = 0;
+      for (int k = 0; k < band; k += 2)
+        for (int x = 10; x < width - 10; x += 2, all++)
+          if (b.GetPixel(x, y + k).GetBrightness() > 0.7f) light++;
+      double v = (double)light / all;
+      if (v > max) { max = v; top = y; }
+    }
+    return max;
+  }
 }
 '@
 [Shot]::SetProcessDPIAware() | Out-Null
@@ -26,12 +41,19 @@ Remove-Item -ErrorAction Ignore "$data\backup.*"
 & "$Dir\7z.exe" a "$data\backup.7z" "$data\*" | Out-Null
 & "$Dir\7z.exe" a "$data\backup.zip" "$data\Notes" | Out-Null
 
-function Save($Name) {
+$lightParts = @()
+function Save($Name, $Width = 1000, $Height = 660) {
   Start-Sleep -Milliseconds 900
   $b = New-Object System.Drawing.Bitmap 1000, 700
   $g = [System.Drawing.Graphics]::FromImage($b)
   $g.CopyFromScreen(0, 0, 0, 0, $b.Size)
   $b.Save("$Out\$Name.png")
+  if ($Name -like 'dark*') {
+    $top = 0
+    $light = [Shot]::LightestBand($b, [Math]::Min($Width, 1000), [Math]::Min($Height, 700), [ref]$top)
+    '{0}: {1:P0} light at y={2}' -f $Name, $light, $top | Out-Host
+    if ($light -gt 0.35) { $script:lightParts += $Name }
+  }
   $g.Dispose(); $b.Dispose()
 }
 function Send($Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }
@@ -64,7 +86,8 @@ foreach ($theme in 'light', 'dark') {
   $r = New-Object Shot+RECT
   [Shot]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
   [Shot]::MoveWindow($p.MainWindowHandle, 0, 0, $r.R - $r.L, $r.B - $r.T, $true) | Out-Null
-  Save "$theme-7-add"
+  Save "$theme-7-add" ($r.R - $r.L) ($r.B - $r.T)
   $p.Kill()
 }
 Remove-Item -Recurse -Force $data
+if ($lightParts) { throw "Light parts in the dark theme: $lightParts" }
