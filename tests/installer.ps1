@@ -44,7 +44,11 @@ try {
   }
   if ($Screenshots) { & "$PSScriptRoot\screenshots.ps1" -Dir $dir -Out $Screenshots }
 } catch {
-  Get-Content $log -Tail 60
+  Get-Content $log -Tail 30
+  # Setup hides the errors of this script
+  foreach ($a in 'Trust', 'Register') {
+    & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$dir\SnugZipMenu.ps1" -Action $a 2>&1 | Out-String
+  }
   throw
 }
 

@@ -7,6 +7,8 @@ param(
   [Parameter(Mandatory)][ValidateSet('Trust', 'Untrust', 'Register', 'Unregister')][string]$Action
 )
 $ErrorActionPreference = 'Stop'
+# PowerShell 7 passes on its own module path, and its modules don't load in Windows PowerShell
+$env:PSModulePath = "$PSHOME\Modules"
 $package = Join-Path $PSScriptRoot 'SnugZipMenu.msix'
 $name = 'SnugZip.SnugZip'
 $subject = 'CN=SnugZip community build'
