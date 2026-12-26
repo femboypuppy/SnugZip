@@ -41,12 +41,17 @@ Remove-Item -ErrorAction Ignore "$data\backup.*"
 & "$Dir\7z.exe" a "$data\backup.7z" "$data\*" | Out-Null
 & "$Dir\7z.exe" a "$data\backup.zip" "$data\Notes" | Out-Null
 
+function Get-FrontProcessId {
+  $id = [uint32]0
+  [Shot]::GetWindowThreadProcessId([Shot]::GetForegroundWindow(), [ref]$id) | Out-Null
+  $id
+}
+
 $lightParts = @()
 function Save($Name, $Hwnd) {
   Start-Sleep -Milliseconds 900
   # another window in front would be in the picture, and it would get the keys
-  $front = [uint32]0
-  [Shot]::GetWindowThreadProcessId([Shot]::GetForegroundWindow(), [ref]$front) | Out-Null
+  $front = Get-FrontProcessId
   if ($front -ne $p.Id) {
     Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Format-Table Id, Name, MainWindowTitle | Out-Host
     throw "$Name is behind a window of process $front ($((Get-Process -Id $front).Name))"
@@ -79,6 +84,13 @@ function Start-App($Exe, $Arguments) {
   $p = Start-Process -PassThru "$Dir\$Exe" $Arguments
   for ($i = 0; $i -lt 60 -and $p.MainWindowHandle -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
   [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+  Start-Sleep -Milliseconds 500
+  # Esc closes the Start and Search panels, and after a key Windows lets this script change the front window
+  for ($i = 0; $i -lt 10 -and (Get-FrontProcessId) -ne $p.Id; $i++) {
+    Send '{ESC}'
+    [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 500
+  }
   $p
 }
 
