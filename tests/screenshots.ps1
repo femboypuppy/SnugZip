@@ -65,14 +65,20 @@ function Save($Name, $Hwnd) {
 }
 function Send($Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }
 
+# waits for the main window. IntPtr.Zero is true in PowerShell, so it needs the comparison
+function Start-App($Exe, $Arguments) {
+  $p = Start-Process -PassThru "$Dir\$Exe" $Arguments
+  for ($i = 0; $i -lt 60 -and $p.MainWindowHandle -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
+  [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+  $p
+}
+
 $key = 'HKCU:\Software\SnugZip\FM'
 New-Item -Force $key | Out-Null
 foreach ($theme in 'light', 'dark') {
   Set-ItemProperty $key Theme ([int]($theme -eq 'dark') + 1) -Type DWord
-  $p = Start-Process -PassThru "$Dir\SnugZip.exe" "`"$data\backup.7z`""
-  for ($i = 0; $i -lt 40 -and -not $p.MainWindowHandle; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
+  $p = Start-App SnugZip.exe "`"$data\backup.7z`""
   $h = $p.MainWindowHandle
-  [Shot]::SetForegroundWindow($h) | Out-Null
   Save "$theme-1-main" $h
   Send '%t'; Save "$theme-2-menu" $h; Send '{ESC}{ESC}'
   Send '%t'; Send 'o'; Save "$theme-3-appearance" $h
@@ -84,10 +90,7 @@ foreach ($theme in 'light', 'dark') {
   $p.CloseMainWindow() | Out-Null
   if (-not $p.WaitForExit(5000)) { $p.Kill() }
 
-  $p = Start-Process -PassThru "$Dir\SnugZipG.exe" "a -ad `"$data\new.7z`" `"$data\Notes`""
-  Start-Sleep 2
-  $p.Refresh()
-  if ($p.MainWindowHandle) { [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
+  $p = Start-App SnugZipG.exe "a -ad `"$data\new.7z`" `"$data\Notes`""
   Save "$theme-7-add" $p.MainWindowHandle
   $p.Kill()
 }

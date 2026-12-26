@@ -16,5 +16,6 @@ First version, based on 7-Zip 26.06.
 - Installer and portable ZIP for x64 and ARM64.
 
 ### Changed
+- The context menu is shorter: "Test archive", "CRC SHA" and the email items are off. You can turn them on in Options > Context menu.
 - When you remove a file association, SnugZip restores the program that had it before.
 - SnugZip has its own names, folder, settings, file types and context menu. It works next to an installed 7-Zip.

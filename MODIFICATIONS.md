@@ -16,7 +16,7 @@ git diff 26.06 -- C CPP Asm DOC
 |---|---|---|
 | 2026-12-26 | `CPP/7zip/UI/SnugZip` (new) | Themes, settings window, Appearance page, size units, registration for Windows "Default apps", Windows 11 menu switch, icons |
 | 2026-12-26 | `CPP/7zip/UI/FileManager` | Own names and registry keys, new toolbar and address bar, size units in columns, safer file associations, About window |
-| 2026-12-26 | `CPP/7zip/UI/GUI`, `CPP/7zip/UI/Common`, `CPP/7zip/UI/Console` | Own names and registry keys, themes in dialogs, version text |
+| 2026-12-26 | `CPP/7zip/UI/GUI`, `CPP/7zip/UI/Common`, `CPP/7zip/UI/Console` | Own names and registry keys, themes in dialogs, version text, fewer context menu items by default |
 | 2026-12-26 | `CPP/7zip/UI/Explorer` | Own CLSIDs and handler names, Windows 11 menu, sharp menu icon |
 | 2026-12-26 | `CPP/Windows/Control` | Two hooks (only with `SNUGZIP` defined): themes for dialogs, and the new settings window |
 | 2026-12-26 | `CPP/7zip/Archive/Icons/*.ico` | All file type icons were replaced with new artwork |

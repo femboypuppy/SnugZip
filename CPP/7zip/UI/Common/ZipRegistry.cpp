@@ -12,7 +12,8 @@
 #include "../../../Windows/Registry.h"
 #include "../../../Windows/Synchronization.h"
 
-// #include "../Explorer/ContextMenuFlags.h"
+#include "../Explorer/ContextMenuFlags.h"
+
 #include "ZipRegistry.h"
 
 using namespace NWindows;
@@ -573,14 +574,14 @@ void CContextMenuInfo::Load()
 
   WriteZone = (UInt32)(Int32)-1;
 
-  /* we can disable email items by default,
-     because email code doesn't work in some systems */
+  // a short menu by default. The user can add these items in Options
   Flags = (UInt32)(Int32)-1
-      /*
+      & ~NContextMenuFlags::kTest
+      & ~NContextMenuFlags::kCRC
+      & ~NContextMenuFlags::kCRC_Cascaded
       & ~NContextMenuFlags::kCompressEmail
       & ~NContextMenuFlags::kCompressTo7zEmail
       & ~NContextMenuFlags::kCompressToZipEmail
-      */
       ;
   Flags_Def = false;
   

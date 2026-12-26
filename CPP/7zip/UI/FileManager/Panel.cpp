@@ -418,8 +418,6 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
 
   _listView.SetImageList(Shell_Get_SysImageList_smallIcons(true), LVSIL_SMALL);
   _listView.SetImageList(Shell_Get_SysImageList_smallIcons(false), LVSIL_NORMAL);
-  // The height of (empty) state images makes the rows higher. The list view destroys that image list
-  _listView.SetImageList(ImageList_Create(1, NSnug::Scale(24), ILC_COLOR, 0, 1), LVSIL_STATE);
 
   // _exStyle |= LVS_EX_HEADERDRAGDROP;
   // DWORD extendedStyle = _listView.GetExtendedListViewStyle();
