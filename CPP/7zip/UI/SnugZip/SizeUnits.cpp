@@ -1,5 +1,7 @@
 // SizeUnits.cpp : no Windows dependency, so tests/size_units_test.cpp can build it alone
 
+#include "StdAfx.h"
+
 #include "SizeUnits.h"
 
 namespace NSnug {
