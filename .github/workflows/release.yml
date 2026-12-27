@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # makes the tag for the version in SnugZip.h
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,15 +29,15 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           version=$(sed -n 's/^#define SNUG_VERSION "\(.*\)"/\1/p' CPP/7zip/UI/SnugZip/SnugZip.h)
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::The tag is $TAG, but SNUG_VERSION is $version"
+          TAG="v$version"
+          if [ "$GITHUB_REF" != "refs/tags/$TAG" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Release $TAG from the tag $TAG or from main, not from $GITHUB_REF"
             exit 1
           fi
           git archive --format=zip --prefix="SnugZip-$version/" -o "release/SnugZip-$version-source.zip" HEAD
           (cd release && sha256sum SnugZip-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
           awk -v v="$version" '/^## /{p = index($0, "[" v "]")} p' CHANGELOG.md > notes.md
           test -s notes.md
-          gh release create "$TAG" --verify-tag --title "SnugZip $version" --notes-file notes.md release/*
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "SnugZip $version" --notes-file notes.md release/*

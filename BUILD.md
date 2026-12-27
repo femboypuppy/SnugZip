@@ -39,4 +39,4 @@ The files go to `dist\release`.
 ## Release
 
 1. Set the version in `CPP/7zip/UI/SnugZip/SnugZip.h`, and describe it in `CHANGELOG.md`.
-2. Push the tag `v<version>`. GitHub Actions builds and tests everything, and publishes the release with checksums and the source archive.
+2. On GitHub, open Actions > Release > Run workflow, with the branch `main`. Or push the tag `v<version>`. GitHub Actions builds and tests everything, and publishes the release with checksums and the source archive.
