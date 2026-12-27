@@ -187,8 +187,16 @@ static void SetWineColors()
     if (::GetSysColor(indexes[i]) != colors[i])
       changed = true;
   }
-  if (changed)
-    ::SetSysColors((int)Z7_ARRAY_SIZE(items), indexes, colors);
+  if (!changed)
+    return;
+  ::SetSysColors((int)Z7_ARRAY_SIZE(items), indexes, colors);
+  // The common controls of Wine read the colors only once. A toolbar reads them again for all controls
+  const HWND toolbar = ::CreateWindowExW(0, TOOLBARCLASSNAMEW, NULL, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL);
+  if (toolbar)
+  {
+    ::SendMessageW(toolbar, WM_SYSCOLORCHANGE, 0, 0);
+    ::DestroyWindow(toolbar);
+  }
 }
 
 // returns true, if the colors were changed

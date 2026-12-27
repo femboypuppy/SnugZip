@@ -54,18 +54,28 @@ if [ -d "$HOME/.local/share/snugzip/windows" ]; then
   DISPLAY=":$(cat "$tmp/display")"; export DISPLAY
   # as if the user chose the dark theme
   mkdir -p "$HOME/.local/share/snugzip-wine"
-  WINEARCH=win64 WINEPREFIX="$HOME/.local/share/snugzip-wine" WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml,winemenubuilder.exe=' \
+  export WINEPREFIX="$HOME/.local/share/snugzip-wine"
+  WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml,winemenubuilder.exe=' \
     wine reg add 'HKCU\Software\SnugZip\FM' /v Theme /t REG_DWORD /d 2 /f > /dev/null
-  "$HOME/.local/bin/snugzip" "$tmp/one file.7z" > "$tmp/log" 2>&1 & pids+=($!)
-  for _ in $(seq 120); do window=$(xdotool search --name 'one file.7z' 2>/dev/null | tail -1) && [ -n "$window" ] && break; sleep .5; done
-  [ -n "$window" ] || { cat "$tmp/log"; fail 'no window'; }
-  sleep 2
-  import -window "$window" "$tmp/dark.png"
-  [ "$picture" = /dev/null ] || cp "$tmp/dark.png" "$picture"
-  light=$(convert "$tmp/dark.png" -colorspace Gray -threshold 60% -format '%[fx:int(mean*100)]' info:)
-  colors=$(identify -format %k "$tmp/dark.png")
-  [ "$light" -lt 10 ] && [ "$colors" -gt 50 ] || fail "dark window: $light% light, $colors colors"
-  echo "ok dark window: $light% light, $colors colors"
+  # The second start is in a new Wine session, like after a restart of the computer
+  for start in first second; do
+    "$HOME/.local/bin/snugzip" "$tmp/one file.7z" > "$tmp/log" 2>&1 & app=$!
+    for _ in $(seq 120); do window=$(xdotool search --name 'one file.7z' 2>/dev/null | tail -1) && [ -n "$window" ] && break; sleep .5; done
+    [ -n "$window" ] || { cat "$tmp/log"; fail "no window at the $start start"; }
+    sleep 2
+    import -window "$window" "$tmp/dark.png"
+    [ "$picture" = /dev/null ] || cp "$tmp/dark.png" "$picture"
+    light=$(convert "$tmp/dark.png" -colorspace Gray -threshold 60% -format '%[fx:int(mean*1000)]' info:)
+    colors=$(identify -format %k "$tmp/dark.png")
+    # the text is about 1% of the window, and white column titles are 2% more
+    [ "$light" -lt 20 ] && [ "$colors" -gt 50 ] || fail "dark window at the $start start: $light/1000 light, $colors colors"
+    echo "ok dark window at the $start start: $light/1000 light, $colors colors"
+    if [ $start = first ]; then
+      xdotool key --window "$window" alt+F4
+      wait $app
+      wineserver -w || true
+    fi
+  done
 
   # the first row
   xdotool mousemove --window "$window" 45 115 click --repeat 2 --delay 80 1
@@ -73,7 +83,7 @@ if [ -d "$HOME/.local/share/snugzip/windows" ]; then
   [ "$(wc -l < "$tmp/opened")" = 1 ] && grep -q '/text%20%C3%A9%20%E7%8C%AB%20%231.txt$' "$tmp/opened" ||
     fail "opened: $(cat "$tmp/opened")"
   echo 'ok a file from an archive opens in a Linux program, once'
-  WINEPREFIX="$HOME/.local/share/snugzip-wine" wineserver -k || true
+  wineserver -k || true
 fi
 
 cd "$tmp"
