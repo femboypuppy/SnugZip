@@ -3,6 +3,7 @@
 # usage: tools/package_linux.sh [portable.zip of Windows x64]     With the ZIP, the package has the window too
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+zip=${1:+$(realpath "$1")}
 case $(uname -m) in
   x86_64) arch=x64 ;;
   aarch64) arch=arm64 ;;
@@ -25,12 +26,12 @@ cp "$root/LICENSE" License.txt
 cp "$root/THIRD_PARTY_NOTICES.md" ThirdPartyNotices.txt
 cp "$root/DOC/copying.txt" LGPL-2.1.txt
 cp "$root/DOC/unRarLicense.txt" .
-if [ $# -gt 0 ]; then
+if [ -n "$zip" ]; then
   install -m 755 "$root/packaging/linux/snugzip" .
   cp "$root/packaging/linux/snugzip.desktop" .
   cp "$root/assets/logo.png" snugzip.png
   mkdir windows
-  "$dist/o/7zz" x -bso0 -bsp0 -owindows "$1"
+  "$dist/o/7zz" x -bso0 -bsp0 -owindows "$zip"
   # the context menu is only for the Explorer of Windows
   rm -f windows/SnugZipShell*.dll
 fi
