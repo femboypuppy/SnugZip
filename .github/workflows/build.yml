@@ -70,6 +70,64 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
 
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: windows  # the window is the Windows program
+    # an old system, so the program works with an old glibc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, arch: x64 }
+          - { os: ubuntu-22.04-arm, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: matrix.arch == 'x64'
+        with:
+          name: SnugZip-x64
+          path: windows
+      - name: Compile and package
+        run: tools/package_linux.sh ${{ matrix.arch == 'x64' && 'windows/*portable.zip' || '' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SnugZip-linux-${{ matrix.arch }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  test-linux:
+    name: Install on ${{ matrix.os }}
+    needs: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: x64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: SnugZip-linux-${{ matrix.arch }}
+          path: dist/release
+      - name: Install Wine
+        if: matrix.arch == 'x64'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends wine xvfb xdotool imagemagick fonts-dejavu-core
+      - name: Test
+        run: tests/linux.sh dist/release/*.tar.gz linux.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-linux-${{ matrix.arch }}
+          path: linux.png
+          if-no-files-found: ignore
+
   test:
     name: Install on ${{ matrix.os }}
     needs: windows

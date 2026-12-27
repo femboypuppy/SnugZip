@@ -21,6 +21,8 @@ git diff 26.06 -- C CPP Asm DOC
 | 2026-12-26 | `CPP/Windows/Control` | Two hooks (only with `SNUGZIP` defined): themes for dialogs, and the new settings window |
 | 2026-12-26 | `CPP/7zip/Archive/Icons/*.ico` | All file type icons were replaced with new artwork |
 | 2026-12-26 | `CPP/7zip/GuiCommon.rc`, `CPP/7zip/7zip.mak`, `CPP/7zip/Bundles` | Dialog font, build rules, version information |
+| 2026-12-27 | `CPP/7zip/UI/SnugZip`, `CPP/7zip/UI/FileManager/BrowseDialog2.cpp` | On Linux with Wine: colors for the parts that Wine draws, and files open in Linux programs |
+| 2026-12-27 | `packaging/linux` (new) | Start script, installer and menu entry for Linux |
 | 2026-12-26 | `packaging/Lang` | Translations of 7-Zip 26.06; the program name in the texts was replaced |
 
 ## Merging a new 7-Zip version

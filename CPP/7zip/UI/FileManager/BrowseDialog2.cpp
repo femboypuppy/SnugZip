@@ -44,6 +44,7 @@
 #include "resource.h"
 #include "BrowseDialog2Res.h"
 #include "../SnugZip/SnugZip.h"
+#include "../SnugZip/Theme.h"
 
 #include "BrowseDialog2.h"
 
@@ -994,6 +995,18 @@ HRESULT ShellFolder_ParseDisplayName(IShellFolder *shellFolder,
 HRESULT StartApplication(const UString &dir, const UString &path, HWND window, CProcess &process);
 HRESULT StartApplication(const UString &dir, const UString &path, HWND window, CProcess &process)
 {
+  if (NSnug::IsWine())
+  {
+    // it gives the file to the Linux program for this type
+    UString params ('\"');
+    params += path;
+    if (IS_PATH_SEPAR(path.Back()))
+      params.Add_Dot(); // a backslash before the quote would hide the quote
+    params.Add_Char('\"');
+    // the macro HRESULT_FROM_WIN32 can evaluate its argument twice
+    const WRes wres = process.Create(L"C:\\windows\\system32\\winebrowser.exe", params, NULL);
+    return HRESULT_FROM_WIN32(wres);
+  }
   UString path2 = path;
   UINT32 result;
   {

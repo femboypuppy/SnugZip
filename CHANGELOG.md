@@ -14,6 +14,7 @@ First version, based on 7-Zip 26.06.
 - SnugZip in the first level of the Windows 11 context menu (installer only).
 - "Opens with" column in File associations, and a link to the default apps of Windows.
 - Installer and portable ZIP for x64 and ARM64.
+- Packages for Linux: a native command line program for x64 and ARM64, and the window with Wine for x64.
 
 ### Changed
 - The context menu is shorter: "Test archive", "CRC SHA" and the email items are off. You can turn them on in Options > Context menu.
