@@ -57,6 +57,10 @@ if [ -d "$HOME/.local/share/snugzip/windows" ]; then
   export WINEPREFIX="$HOME/.local/share/snugzip-wine"
   WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml,winemenubuilder.exe=' \
     wine reg add 'HKCU\Software\SnugZip\FM' /v Theme /t REG_DWORD /d 2 /f > /dev/null
+  # "Noto Sans" as the font of the desktop: its full name is "Noto Sans Regular", which Wine needs for the check below
+  mkdir -p "$HOME/.config/fontconfig"
+  echo '<fontconfig><alias binding="same"><family>sans-serif</family><prefer><family>Noto Sans</family></prefer></alias></fontconfig>' \
+    > "$HOME/.config/fontconfig/fonts.conf"
   # The second start is in a new Wine session, like after a restart of the computer
   for start in first second; do
     "$HOME/.local/bin/snugzip" "$tmp/one file.7z" > "$tmp/log" 2>&1 & app=$!
@@ -83,6 +87,22 @@ if [ -d "$HOME/.local/share/snugzip/windows" ]; then
   [ "$(wc -l < "$tmp/opened")" = 1 ] && grep -q '/text%20%C3%A9%20%E7%8C%AB%20%231.txt$' "$tmp/opened" ||
     fail "opened: $(cat "$tmp/opened")"
   echo 'ok a file from an archive opens in a Linux program, once'
+  wineserver -k || true
+  wineserver -w || true
+
+  # without a font for them, the letters are boxes, and then both rows look the same
+  echo x > '猫猫猫猫.txt'; echo x > '犬犬犬犬.txt'
+  "$z" a -bso0 -bsp0 cjk.7z '猫猫猫猫.txt' '犬犬犬犬.txt'
+  "$HOME/.local/bin/snugzip" "$tmp/src/cjk.7z" > "$tmp/log" 2>&1 &
+  window=
+  for _ in $(seq 120); do window=$(xdotool search --name 'cjk.7z' 2>/dev/null | tail -1) && [ -n "$window" ] && break; sleep .5; done
+  [ -n "$window" ] || { cat "$tmp/log"; fail 'no window for the archive with CJK names'; }
+  sleep 2
+  import -window "$window" "$tmp/cjk.png"
+  for row in 113 131; do convert "$tmp/cjk.png" -crop "40x11+22+$row" +repage "$tmp/row$row.png"; done
+  differ=$(compare -metric AE "$tmp/row113.png" "$tmp/row131.png" null: 2>&1 || true)
+  [ "${differ%% *}" -gt 20 ] || fail "CJK names are boxes: the rows differ in $differ pixels"
+  echo "ok CJK names have their letters: the rows differ in $differ pixels"
   wineserver -k || true
 fi
 

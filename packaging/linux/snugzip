@@ -32,6 +32,14 @@ font=${font:-Tahoma}
 logfont=$(printf %s "$font" | od -An -v -tx1 | tr -d '\n' | sed 's/ \(..\)/,\1,00/g')
 logfont="hex:09,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,00$logfont"
 while [ ${#logfont} -lt 279 ]; do logfont="$logfont,00"; done
+# most fonts have no Chinese, Japanese or Korean letters. Wine takes them from these fonts
+links=$(for lang in ja zh-cn zh-tw ko; do
+    # the first font that really has the language: the best match can be a font without it
+    fc-match -s -f '%{file};%{family[0]};|%{lang}|\n' "sans-serif:lang=$lang" 2>/dev/null |
+      awk -F';' -v lang="|$lang|" 'index($3, lang) { sub(".*/", "", $1); print $1 "," $2; exit }'
+  done | awk '!seen[$0]++')
+# a REG_MULTI_SZ
+links="hex(7):$(printf '%s\n\n' "$links" | tr '\n' '\0' | od -An -v -tx1 | tr -d '\n' | sed 's/^ //; s/ /,/g')"
 
 reg="$WINEPREFIX/snugzip.reg"
 cat > "$reg.new" <<END
@@ -61,7 +69,12 @@ REGEDIT4
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
 "Segoe UI"="$font"
+
+[HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\FontLink\\SystemLink]
 END
+# Wine finds the entry by the full name of a font, for example "Noto Sans Regular"
+{ echo Tahoma; echo "$font"; fc-list "$font" -f '%{fullname[0]}\n' 2>/dev/null; } | LC_ALL=C tr -cd 'A-Za-z0-9 \n-' |
+  sort -u | while IFS= read -r name; do [ -z "$name" ] || printf '"%s"=%s\n' "$name" "$links"; done >> "$reg.new"
 # the icons of archives
 for type in 001 7z arj bz2 bzip2 cab cpio deb dmg gz gzip iso lha lzh lzma rar rpm tar taz tbz tbz2 tgz tpz txz tzst vhd vhdx wim xar xz z zip zst; do
   printf '\n[HKEY_LOCAL_MACHINE\\Software\\Classes\\.%s]\n@="SnugZip.%s"\n' $type $type

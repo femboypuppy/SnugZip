@@ -94,12 +94,6 @@ function Save($Name, $Hwnd) {
       }
     }
   }
-  if ($Name -match '^dark-(8|9|10|11)') { # TEMPORARY, to look at the pictures in the log
-    $small = New-Object System.Drawing.Bitmap $b, ([int]($b.Width * 0.75)), ([int]($b.Height * 0.75))
-    $m = New-Object IO.MemoryStream
-    $small.Save($m, [System.Drawing.Imaging.ImageFormat]::Png)
-    "IMG $Name " + [Convert]::ToBase64String($m.ToArray()) | Out-Host
-  }
   $g.Dispose(); $b.Dispose()
 }
 function Send($Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }

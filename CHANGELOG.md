@@ -2,6 +2,15 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
+## [1.1.1]
+
+### Fixed
+- Linux: Chinese, Japanese and Korean letters were shown as boxes in the window. They need an installed font for these languages, for example Noto Sans CJK.
+
+### Tests
+- The extract, password, replace and progress windows are checked in the dark theme on Windows.
+- The Linux package is also tested on Arch Linux, with its newer Wine.
+
 ## [1.1.0]
 
 First public release, based on 7-Zip 26.06.

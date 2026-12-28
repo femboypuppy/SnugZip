@@ -39,7 +39,7 @@ The window follows the dark or light style and the font of your desktop, and it 
 
 - There are no items in the context menu of the file manager. Use "Open with".
 - When you change a file that you opened from an archive, SnugZip doesn't put it back into the archive. Use F4 (Edit) for text files.
-- With some fonts, Chinese, Japanese and Korean letters are shown as boxes. The files are correct.
+- Chinese, Japanese and Korean letters need a font for these languages, for example `noto-fonts-cjk` (Arch) or `fonts-noto-cjk` (Debian, Ubuntu). Without one they are shown as boxes.
 
 ## What is different from 7-Zip
 
