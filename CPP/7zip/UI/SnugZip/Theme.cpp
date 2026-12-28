@@ -155,6 +155,50 @@ static void ReplaceBrush(HBRUSH &brush, COLORREF color)
   brush = ::CreateSolidBrush(color);
 }
 
+bool IsWine()
+{
+  static const bool isWine = ::GetProcAddress(::GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != NULL;
+  return isWine;
+}
+
+// On Linux, Wine draws menus, buttons, scroll bars and column titles with the system colors.
+// They belong only to the Wine folder of SnugZip (packaging/linux/snugzip).
+static void SetWineColors()
+{
+  if (!IsWine())
+    return;
+  const CPalette &p = g_Palette;
+  const struct { int Index; COLORREF Color; } items[] =
+  {
+    { COLOR_BTNFACE, p.Chrome }, { COLOR_3DLIGHT, p.Chrome }, { COLOR_MENU, p.Chrome }, { COLOR_MENUBAR, p.Chrome },
+    { COLOR_BTNHIGHLIGHT, p.Border }, { COLOR_BTNSHADOW, p.Border }, { COLOR_3DDKSHADOW, p.Border }, { COLOR_WINDOWFRAME, p.Border },
+    { COLOR_WINDOW, p.Field }, { COLOR_INFOBK, p.Field }, { COLOR_SCROLLBAR, p.Field },
+    { COLOR_WINDOWTEXT, p.Text }, { COLOR_BTNTEXT, p.Text }, { COLOR_MENUTEXT, p.Text }, { COLOR_INFOTEXT, p.Text },
+    { COLOR_GRAYTEXT, RGB(0x80, 0x80, 0x80) },
+    { COLOR_HIGHLIGHT, RGB(0x00, 0x5F, 0xB8) }, { COLOR_MENUHILIGHT, RGB(0x00, 0x5F, 0xB8) }, { COLOR_HIGHLIGHTTEXT, RGB(0xFF, 0xFF, 0xFF) }
+  };
+  int indexes[Z7_ARRAY_SIZE(items)];
+  COLORREF colors[Z7_ARRAY_SIZE(items)];
+  bool changed = false;
+  for (unsigned i = 0; i < Z7_ARRAY_SIZE(items); i++)
+  {
+    indexes[i] = items[i].Index;
+    colors[i] = items[i].Color;
+    if (::GetSysColor(indexes[i]) != colors[i])
+      changed = true;
+  }
+  if (!changed)
+    return;
+  ::SetSysColors((int)Z7_ARRAY_SIZE(items), indexes, colors);
+  // The common controls of Wine read the colors only once. A toolbar reads them again for all controls
+  const HWND toolbar = ::CreateWindowExW(0, TOOLBARCLASSNAMEW, NULL, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL);
+  if (toolbar)
+  {
+    ::SendMessageW(toolbar, WM_SYSCOLORCHANGE, 0, 0);
+    ::DestroyWindow(toolbar);
+  }
+}
+
 // returns true, if the colors were changed
 static bool LoadColors()
 {
@@ -187,6 +231,8 @@ static bool LoadColors()
   ReplaceBrush(g_ChromeBrush, g_Palette.Chrome);
   ReplaceBrush(g_FieldBrush, g_Palette.Field);
   ReplaceBrush(g_SurfaceBrush, g_Palette.Surface);
+  if (!highContrast)
+    SetWineColors();
 
   // popup menus and system file dialogs
   if (g_Api.SetPreferredAppMode)

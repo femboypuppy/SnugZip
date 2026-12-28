@@ -1,0 +1,80 @@
+#!/bin/sh
+# Opens the SnugZip window on Linux, with Wine. usage: snugzip [archive or folder]
+set -e
+app=$(dirname "$(readlink -f "$0")")
+if [ ! -f "$app/windows/SnugZip.exe" ]; then
+  echo 'This package has only the command line program: snugz' >&2; exit 1
+fi
+wine=$(command -v wine || command -v wine64) || {
+  message='The SnugZip window needs Wine. Install the package "wine" with the package manager of your system.'
+  echo "$message" >&2
+  notify-send SnugZip "$message" 2>/dev/null || true
+  exit 1
+}
+
+# an own Wine folder: the settings of other Windows programs are not touched
+export WINEPREFIX="${XDG_DATA_HOME:-$HOME/.local/share}/snugzip-wine" WINEARCH=win64
+export WINEDEBUG="${WINEDEBUG:--all}"
+# no questions about Mono and Gecko, and no file types of Wine in the Linux menus
+export WINEDLLOVERRIDES='mscoree,mshtml,winemenubuilder.exe='
+mkdir -p "$WINEPREFIX"
+
+# the look of the desktop: dark or light, scale and font
+dark=0
+case $(timeout 2 gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop \
+    --method org.freedesktop.portal.Settings.Read org.freedesktop.appearance color-scheme 2>/dev/null) in
+  *'uint32 1'*) dark=1 ;;
+esac
+dpi=$(xrdb -query 2>/dev/null | sed -n 's/^Xft\.dpi:[[:space:]]*\([0-9]*\).*/\1/p')
+font=$(fc-match -f '%{family[0]}' sans-serif 2>/dev/null | LC_ALL=C tr -cd 'A-Za-z0-9 -' | cut -c1-31)
+font=${font:-Tahoma}
+# a LOGFONTW with 9 points
+logfont=$(printf %s "$font" | od -An -v -tx1 | tr -d '\n' | sed 's/ \(..\)/,\1,00/g')
+logfont="hex:09,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,00$logfont"
+while [ ${#logfont} -lt 279 ]; do logfont="$logfont,00"; done
+
+reg="$WINEPREFIX/snugzip.reg"
+cat > "$reg.new" <<END
+REGEDIT4
+; $app
+
+[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize]
+"AppsUseLightTheme"=dword:$((1 - dark))
+
+; the theme of Wine has no dark colors
+[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager]
+"ThemeActive"="0"
+
+[HKEY_CURRENT_USER\\Control Panel\\Desktop]
+"FontSmoothing"="2"
+"FontSmoothingType"=dword:2
+"FontSmoothingGamma"=dword:578
+"FontSmoothingOrientation"=dword:1
+"LogPixels"=dword:$(printf %x "${dpi:-96}")
+
+[HKEY_CURRENT_USER\\Control Panel\\Desktop\\WindowMetrics]
+"CaptionFont"=$logfont
+"IconFont"=$logfont
+"MenuFont"=$logfont
+"MessageFont"=$logfont
+"StatusFont"=$logfont
+
+[HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
+"Segoe UI"="$font"
+END
+# the icons of archives
+for type in 001 7z arj bz2 bzip2 cab cpio deb dmg gz gzip iso lha lzh lzma rar rpm tar taz tbz tbz2 tgz tpz txz tzst vhd vhdx wim xar xz z zip zst; do
+  printf '\n[HKEY_LOCAL_MACHINE\\Software\\Classes\\.%s]\n@="SnugZip.%s"\n' $type $type
+done >> "$reg.new"
+if cmp -s "$reg.new" "$reg"; then
+  rm "$reg.new"
+else
+  "$wine" regedit /S "$reg.new"
+  "$wine" "$app/windows/SnugZip.exe" --register-app || true
+  mv "$reg.new" "$reg"
+fi
+
+if [ $# -gt 0 ]; then
+  exec "$wine" "$app/windows/SnugZip.exe" "Z:$(realpath -s -- "$1" | tr / '\\')"
+fi
+exec "$wine" "$app/windows/SnugZip.exe"

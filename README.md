@@ -2,7 +2,7 @@
 
 # SnugZip
 
-SnugZip is a file archiver for Windows with a dark theme, new icons and a modern look. Inside, it is [7-Zip](https://www.7-zip.org) 26.06:
+SnugZip is a file archiver for Windows and Linux with a dark theme, new icons and a modern look. Inside, it is [7-Zip](https://www.7-zip.org) 26.06:
 the same formats, compression, encryption and speed.
 
 > SnugZip is an **unofficial, independent fork**. The author of 7-Zip, Igor Pavlov, doesn't make or support it.
@@ -18,7 +18,28 @@ Get it from [Releases](https://github.com/femboypuppy/SnugZip/releases), for Win
 | `SnugZip-…-arm64-setup.exe` | Windows on ARM |
 | `SnugZip-…-portable.zip` | No installation. It has no Windows 11 context menu, and it keeps settings in the registry of the user |
 
-The files have no commercial signature, so SmartScreen can show a warning. Compare them with `SHA256SUMS.txt`. See [SECURITY.md](SECURITY.md).
+For Linux:
+
+| File | For |
+|---|---|
+| `SnugZip-…-linux-x64.tar.gz` | Most computers: the window and the command line |
+| `SnugZip-…-linux-arm64.tar.gz` | ARM64, for example Raspberry Pi: only the command line |
+
+The Windows files have no commercial signature, so SmartScreen can show a warning. Compare them with `SHA256SUMS.txt`. See [SECURITY.md](SECURITY.md).
+
+## Linux
+
+Unpack the file, and run `./install.sh` in its folder. It installs SnugZip for your user, without root. `./install.sh --uninstall` removes it.
+
+- `snugz` is the command line program. It is a native Linux program, and has the same commands as `7z`. It needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36).
+- `snugzip`, or SnugZip in the application menu, opens the window. **It is the Windows program, and needs [Wine](https://www.winehq.org)**: install the package `wine` first.
+  The first start takes up to a minute.
+
+The window follows the dark or light style and the font of your desktop, and it opens files with your Linux programs. These things don't work:
+
+- There are no items in the context menu of the file manager. Use "Open with".
+- When you change a file that you opened from an archive, SnugZip doesn't put it back into the archive. Use F4 (Edit) for text files.
+- With some fonts, Chinese, Japanese and Korean letters are shown as boxes. The files are correct.
 
 ## What is different from 7-Zip
 

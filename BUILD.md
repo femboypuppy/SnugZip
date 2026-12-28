@@ -32,6 +32,16 @@ tools\package.ps1 -Arch x64
 
 The files go to `dist\release`.
 
+## Linux
+
+You need `make` and `g++`. This makes the package with the command line program for your computer in `dist/release`:
+
+```bash
+tools/package_linux.sh
+```
+
+Add the path of the portable ZIP for Windows x64 to include the window. `tests/linux.sh <package>` tests the package in a temporary folder.
+
 ## Icons
 
 `assets/make_icons.py` makes all icons from its own drawings. It needs Python 3 with Pillow, and `rsvg-convert`.

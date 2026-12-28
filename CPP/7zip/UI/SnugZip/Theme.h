@@ -31,6 +31,7 @@ struct CPalette
   COLORREF Marked;    // items that are marked in the "alternative selection" mode
 };
 
+bool IsWine(); // on Linux
 bool IsDark();
 const CPalette &Palette();
 
