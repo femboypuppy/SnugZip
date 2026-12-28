@@ -2,9 +2,9 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
-## [1.0.0]
+## [1.1.0]
 
-First version, based on 7-Zip 26.06.
+First public release, based on 7-Zip 26.06.
 
 ### Added
 - Dark and light theme for all windows. By default it follows Windows.

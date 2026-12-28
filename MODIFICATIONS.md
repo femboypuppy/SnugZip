@@ -1,6 +1,6 @@
 # Changes from 7-Zip
 
-SnugZip 1.0.0 is based on the unchanged source of **7-Zip 26.06** (tag `26.06` of <https://github.com/ip7z/7zip>).
+SnugZip 1.1.0 is based on the unchanged source of **7-Zip 26.06** (tag `26.06` of <https://github.com/ip7z/7zip>).
 All changes were made in December 2026. Each changed text file also has a dated notice near its top.
 
 See every change with:
