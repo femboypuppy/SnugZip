@@ -121,6 +121,12 @@ static bool moveTree(const QString &from, const QString &to, Conflict conflict)
 }
 
 
+static QString itemCount(int count)
+{
+  return QString(count == 1 ? "%1 item" : "%1 items").arg(count);
+}
+
+
 class Item: public QTreeWidgetItem
 {
   bool operator<(const QTreeWidgetItem &other) const override
@@ -212,7 +218,7 @@ Window::Window()
   connect(_list, &QTreeWidget::itemSelectionChanged, this, [this]
   {
     const int count = _list->selectedItems().size();
-    statusBar()->showMessage(QString("%1 items").arg(_list->topLevelItemCount())
+    statusBar()->showMessage(itemCount(_list->topLevelItemCount())
         + (count > 1 ? QString(", %1 selected").arg(count) : QString()));
   });
 
@@ -535,7 +541,7 @@ void Window::showFolder(const QString &folder)
   }
   _list->setSortingEnabled(true);
   _address->setText(QFileInfo(_archive).fileName() + '/' + prefix);
-  statusBar()->showMessage(QString("%1 items").arg(items.size()));
+  statusBar()->showMessage(itemCount(items.size()));
   if (_list->topLevelItemCount())
     _list->setCurrentItem(_list->topLevelItem(0));
   updateActions();
@@ -952,7 +958,7 @@ void Window::remove()
   if (selected.isEmpty() || _readOnly || !hasRightPassword())
     return;
   if (QMessageBox::question(this, "SnugZip", QString("Delete %1 from the archive? This cannot be undone.")
-        .arg(selected.size() == 1 ? '"' + selected[0].section('/', -1) + '"' : QString("%1 items").arg(selected.size())))
+        .arg(selected.size() == 1 ? '"' + selected[0].section('/', -1) + '"' : itemCount(selected.size())))
       != QMessageBox::Yes)
     return;
   if (run("Deleting", { "d" }, QStringList{ _source } + selected, _password) != Result::Ok)
@@ -998,7 +1004,7 @@ void Window::dropEvent(QDropEvent *event)
         create(files);
     }
     else if (!_readOnly && QMessageBox::question(this, "SnugZip",
-          QString("Add %1 item(s) to this archive?").arg(files.size())) == QMessageBox::Yes)
+          "Add " + itemCount(files.size()) + " to this archive?") == QMessageBox::Yes)
       add(files);
   });
 }

@@ -150,10 +150,6 @@ jobs:
           name: screenshots-linux-arch
           path: linux-arch.png
           if-no-files-found: ignore
-      # temporary, to look at the picture: removed before the merge
-      - name: Picture into the log
-        if: always()
-        run: base64 -w 200 linux-arch.png || true
 
   test:
     name: Install on ${{ matrix.os }}
