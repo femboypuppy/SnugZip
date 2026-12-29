@@ -75,7 +75,13 @@ if [ -d "$HOME/.local/share/snugzip/windows" ]; then
     [ "$light" -lt 20 ] && [ "$colors" -gt 50 ] || fail "dark window at the $start start: $light/1000 light, $colors colors"
     echo "ok dark window at the $start start: $light/1000 light, $colors colors"
     if [ $start = first ]; then
-      xdotool key --window "$window" alt+F4
+      # the newer Wine of Arch can destroy a window while the test works with it: then it is searched again
+      for _ in $(seq 10); do
+        xdotool key --window "$window" alt+F4 || echo "window $window is gone, searching again"
+        for _ in $(seq 10); do kill -0 $app 2>/dev/null || break 2; sleep .5; done
+        window=$(xdotool search --name 'one file.7z' 2>/dev/null | tail -1) || true
+      done
+      ! kill -0 $app 2>/dev/null || fail 'the window does not close'
       wait $app
       wineserver -w || true
     fi
