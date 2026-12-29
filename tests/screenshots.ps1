@@ -54,6 +54,11 @@ Copy-Item "$Dir\Lang\*.txt" "$data\Notes"
 Remove-Item -ErrorAction Ignore "$data\backup.*"
 & "$Dir\7z.exe" a "$data\backup.7z" "$data\*" | Out-Null
 & "$Dir\7z.exe" a "$data\backup.zip" "$data\Notes" | Out-Null
+& "$Dir\7z.exe" a -psecret -mhe=on "$data\secret.7z" "$data\Notes" | Out-Null
+# random data takes long to compress, so the progress window stays open
+$bytes = New-Object byte[] (200MB)
+(New-Object Random 1).NextBytes($bytes)
+[IO.File]::WriteAllBytes("$data\big.bin", $bytes)
 
 function Get-FrontProcessId {
   $id = [uint32]0
@@ -137,6 +142,19 @@ foreach ($theme in 'light', 'dark') {
       $p = Start-App SnugZipG.exe "a -ad `"$data\new.7z`" `"$data\Notes`""
       Save "$theme-7-add" $p.MainWindowHandle
       $p.Kill()
+
+      # the dialog in front, which is not always the main window of the program
+      foreach ($d in @(
+          @{ Name = '8-extract'; Args = "x -ad `"$data\backup.7z`" -o`"$data\out`"" },
+          @{ Name = '9-password'; Args = "x `"$data\secret.7z`" -o`"$data\out`"" },
+          @{ Name = '10-replace'; Args = "x `"$data\backup.zip`" -o`"$data`"" },
+          @{ Name = '11-progress'; Args = "a -mx9 `"$data\big-$theme.7z`" `"$data\big.bin`"" })) {
+        $p = Start-App SnugZipG.exe $d.Args
+        Start-Sleep 2
+        Save "$theme-$($d.Name)" ([Shot]::GetForegroundWindow())
+        $p.Kill()
+        $p.WaitForExit()
+      }
       break
     } catch {
       if ($attempt -eq 3 -or "$_" -notmatch 'is behind a window') { throw }

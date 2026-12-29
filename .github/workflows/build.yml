@@ -118,7 +118,7 @@ jobs:
         if: matrix.arch == 'x64'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends wine xvfb xdotool imagemagick fonts-dejavu-core
+          sudo apt-get install -qy --no-install-recommends wine xvfb xdotool imagemagick fonts-dejavu-core fonts-noto-core fonts-noto-cjk
       - name: Test
         run: tests/linux.sh dist/release/*.tar.gz linux.png
       - uses: actions/upload-artifact@v7
@@ -126,6 +126,32 @@ jobs:
         with:
           name: screenshots-linux-${{ matrix.arch }}
           path: linux.png
+          if-no-files-found: ignore
+
+  # Arch has a much newer Wine than Ubuntu. It is a rolling system, so a new Wine can break this job
+  test-linux-arch:
+    name: Install on Arch Linux
+    needs: linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: SnugZip-linux-x64
+          path: dist/release
+      - name: Install Wine
+        run: |
+          pacman -Syu --noconfirm --needed wine xorg-server-xvfb xdotool imagemagick diffutils ttf-dejavu noto-fonts noto-fonts-cjk
+          wine --version
+      - name: Test
+        run: tests/linux.sh dist/release/*.tar.gz linux-arch.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-linux-arch
+          path: linux-arch.png
           if-no-files-found: ignore
 
   test:
