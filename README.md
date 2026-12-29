@@ -22,8 +22,8 @@ For Linux:
 
 | File | For |
 |---|---|
-| `SnugZip-…-linux-x64.tar.gz` | Most computers: the window and the command line |
-| `SnugZip-…-linux-arm64.tar.gz` | ARM64, for example Raspberry Pi: only the command line |
+| `SnugZip-…-linux-x64.tar.gz` | Most computers |
+| `SnugZip-…-linux-arm64.tar.gz` | ARM64, for example Raspberry Pi |
 
 The Windows files have no commercial signature, so SmartScreen can show a warning. Compare them with `SHA256SUMS.txt`. See [SECURITY.md](SECURITY.md).
 
@@ -31,17 +31,23 @@ The Windows files have no commercial signature, so SmartScreen can show a warnin
 
 Unpack the file, and run `./install.sh` in its folder. It installs SnugZip for your user, without root. `./install.sh --uninstall` removes it.
 
-- `snugz` is the command line program. It is a native Linux program, and has the same commands as `7z`. It needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36).
-- `snugzip`, or SnugZip in the application menu, opens the window. **It is the Windows program, and needs [Wine](https://www.winehq.org)**: install the package `wine` first.
-  The first start takes up to a minute.
+- `snugz` is the command line program. It has the same commands as `7z`.
+- `snugzip`, or SnugZip in the application menu, opens the window. It needs Qt 6: `qt6-base` (Arch) or `libqt6widgets6` (Debian, Ubuntu). KDE Plasma has it already.
 
-The window follows the dark or light style and the font of your desktop, and it opens files with your Linux programs. These things don't work:
+Both are native Linux programs and need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36). Wine is not needed.
 
-- There are no items in the context menu of the file manager. Use "Open with".
-- When you change a file that you opened from an archive, SnugZip doesn't put it back into the archive. Use F4 (Edit) for text files.
-- Chinese, Japanese and Korean letters need a font for these languages, for example `noto-fonts-cjk` (Arch) or `fonts-noto-cjk` (Debian, Ubuntu). Without one they are shown as boxes.
+The window is made for Linux, so it is not the same as the Windows one. It follows the theme of your desktop. It opens, extracts, makes and tests archives, adds and deletes files, and asks for passwords. Right-click the title "Size" or "Packed size" to choose units.
+The files are shown as a tree. The sidebar (F9) previews the selected picture, PDF, text or sound file. PDF needs `poppler` (Arch) or `poppler-utils` (Debian, Ubuntu), and sound needs `ffmpeg` or PipeWire. Most desktops have them already.
+A file that you open from an archive goes to your Linux program. After you save it there, go back to SnugZip (before you close it), and it asks to put the new version into the archive.
 
-## What is different from 7-Zip
+Not in the Linux window yet:
+
+- The benchmark, two panels, translations and most settings. The command line has the benchmark: `snugz b`.
+- Making `.tar.gz` and other compressed tar files. You can open and extract them.
+- Changing a compressed tar file.
+- Items in the context menu of the file manager. Use "Open with".
+
+## What is different from 7-Zip on Windows
 
 - **Dark and light theme** in all windows. It follows Windows, or you choose.
 - **New toolbar and icons** that stay sharp on high-resolution displays.

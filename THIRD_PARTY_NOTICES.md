@@ -12,6 +12,7 @@ SnugZip contains or uses the work below. The full license texts are in [LICENSE]
 | XXH64 | `C/Xxh64.c` | 2012-2021 Yann Collet; 2023-2026 Igor Pavlov | BSD 2-clause |
 | Translations | `packaging/Lang` | The translators, named in each file | GNU LGPL, from the official 7-Zip 26.06 release |
 | Help file | `packaging/7-zip.chm` | Igor Pavlov | GNU LGPL, from the official 7-Zip 26.06 release, not changed |
+| Qt 6 | used by the Linux window; from your system, not in the packages | The Qt Company Ltd. and others | GNU LGPL 3 |
 | Inno Setup | makes the installer, not in this repository | Jordan Russell, Martijn Laan | [Inno Setup License](https://jrsoftware.org/files/is/license.txt) |
 
 ## unRAR restriction

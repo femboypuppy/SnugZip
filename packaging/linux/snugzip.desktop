@@ -8,4 +8,4 @@ Icon=snugzip
 Terminal=false
 Categories=Utility;Archiving;Compression;
 MimeType=application/x-7z-compressed;application/zip;application/vnd.rar;application/x-rar;application/x-tar;application/x-compressed-tar;application/x-bzip-compressed-tar;application/x-bzip2-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/gzip;application/x-bzip;application/x-bzip2;application/x-xz;application/zstd;application/x-cd-image;application/vnd.ms-cab-compressed;application/x-arj;application/x-lha;application/x-lzma;application/x-ms-wim;application/x-cpio;
-StartupWMClass=snugzip.exe
+StartupWMClass=snugzip

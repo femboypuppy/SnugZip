@@ -72,8 +72,7 @@ jobs:
 
   linux:
     name: Linux ${{ matrix.arch }}
-    needs: windows  # the window is the Windows program
-    # an old system, so the program works with an old glibc
+    # an old system, so the programs work with an old glibc and an old Qt 6
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -84,13 +83,12 @@ jobs:
           - { os: ubuntu-22.04-arm, arch: arm64 }
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        if: matrix.arch == 'x64'
-        with:
-          name: SnugZip-x64
-          path: windows
+      - name: Install Qt
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends qt6-base-dev libgl1-mesa-dev
       - name: Compile and package
-        run: tools/package_linux.sh ${{ matrix.arch == 'x64' && 'windows/*portable.zip' || '' }}
+        run: tools/package_linux.sh
       - uses: actions/upload-artifact@v7
         with:
           name: SnugZip-linux-${{ matrix.arch }}
@@ -114,21 +112,20 @@ jobs:
         with:
           name: SnugZip-linux-${{ matrix.arch }}
           path: dist/release
-      - name: Install Wine
-        if: matrix.arch == 'x64'
+      - name: Install Qt and a screen
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends wine xvfb xdotool imagemagick fonts-dejavu-core fonts-noto-core fonts-noto-cjk
+          sudo apt-get install -qy --no-install-recommends libqt6widgets6 xvfb openbox xdotool imagemagick poppler-utils fonts-dejavu-core
       - name: Test
         run: tests/linux.sh dist/release/*.tar.gz linux.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots-linux-${{ matrix.arch }}
-          path: linux.png
+          path: linux*.png
           if-no-files-found: ignore
 
-  # Arch has a much newer Wine than Ubuntu. It is a rolling system, so a new Wine can break this job
+  # Arch has a much newer Qt than Ubuntu. Here the window also runs with the dark theme of KDE Plasma
   test-linux-arch:
     name: Install on Arch Linux
     needs: linux
@@ -141,17 +138,17 @@ jobs:
         with:
           name: SnugZip-linux-x64
           path: dist/release
-      - name: Install Wine
+      - name: Install Qt, Plasma theme and a screen
         run: |
-          pacman -Syu --noconfirm --needed wine xorg-server-xvfb xdotool imagemagick diffutils ttf-dejavu noto-fonts noto-fonts-cjk
-          wine --version
+          pacman -Syu --noconfirm --needed qt6-base plasma-integration breeze breeze-icons \
+            xorg-server-xvfb openbox xdotool imagemagick poppler diffutils noto-fonts noto-fonts-cjk
       - name: Test
-        run: tests/linux.sh dist/release/*.tar.gz linux-arch.png
+        run: SNUGZIP_TEST_PLASMA=1 tests/linux.sh dist/release/*.tar.gz linux-arch.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots-linux-arch
-          path: linux-arch.png
+          path: linux-arch*.png
           if-no-files-found: ignore
 
   test:

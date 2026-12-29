@@ -17,7 +17,7 @@ body:
   - type: input
     attributes:
       label: Windows or Linux version
-      placeholder: Windows 11 24H2, x64. For Linux, also the version of Wine
+      placeholder: Windows 11 24H2, x64. For Linux, the distribution and desktop, for example Arch, KDE Plasma 6
     validations:
       required: true
   - type: dropdown

@@ -2,6 +2,22 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
+## [1.2.0]
+
+### Changed
+- Linux: a new window, written for Linux with Qt 6. It follows the theme of the desktop, also dark mode of KDE Plasma. Wine is not needed any more.
+- Linux: the ARM64 package has the window too.
+- Linux: the package is much smaller.
+
+### Added
+- Linux: the files of an archive are shown as a tree, with arrows to open folders.
+- Linux: a sidebar previews the selected picture, PDF, text or sound file.
+- Linux: when you change a file that you opened from an archive, SnugZip asks to put it back into the archive.
+
+### Removed
+- Linux: the Windows window that ran with Wine, and with it two panels, the benchmark, translations and most settings in the window.
+  After the update you can delete `~/.local/share/snugzip-wine`.
+
 ## [1.1.1]
 
 ### Fixed

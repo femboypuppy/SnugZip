@@ -34,13 +34,15 @@ The files go to `dist\release`.
 
 ## Linux
 
-You need `make` and `g++`. This makes the package with the command line program for your computer in `dist/release`:
+You need `make`, `g++`, `cmake` and the development files of Qt 6 (`qt6-base` on Arch, `qt6-base-dev` on Debian and Ubuntu).
+This makes the package with the command line program and the window for your computer in `dist/release`:
 
 ```bash
 tools/package_linux.sh
 ```
 
-Add the path of the portable ZIP for Windows x64 to include the window. `tests/linux.sh <package>` tests the package in a temporary folder.
+The window is in `CPP/7zip/UI/SnugZipQt`. It does its work with `snugz`, and the script also tests how it uses it.
+`tests/linux.sh <package>` tests the package in a temporary folder.
 
 ## Icons
 
