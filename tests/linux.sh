@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tests of the Linux package. usage: tests/linux.sh dist/release/SnugZip-<version>-linux-<arch>.tar.gz [picture.png]
-# This needs Qt 6, xvfb, openbox, xdotool and imagemagick. With SNUGZIP_TEST_PLASMA=1 it also needs
+# This needs Qt 6, xvfb, openbox, xdotool, imagemagick and pdftoppm (poppler). With SNUGZIP_TEST_PLASMA=1 it also needs
 # plasma-integration and breeze, and checks that the window has the dark theme of KDE Plasma.
 set -euo pipefail
 package=$(realpath "$1")
@@ -124,6 +124,78 @@ focus ' - SnugZip$'
 press ctrl+q
 until_true sh -c "! kill -0 $program" || fail 'the window does not close'
 echo 'ok a question before files are replaced, and the window closes'
+
+# the tree and the sidebar
+mkdir -p "$tmp/media/sub"
+echo inside > "$tmp/media/sub/inner.txt"
+echo 'a line of text' > "$tmp/media/note.txt"
+convert -size 400x300 'xc:#ff0000' "$tmp/media/red.png"
+printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R>>endobj\n4 0 obj<</Length 30>>stream\n0 0 1 rg 0 0 200 200 re f\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%%%EOF\n' > "$tmp/media/blue.pdf"
+echo 'not really a sound' > "$tmp/media/song.wav"
+(cd "$tmp/media" && "$z" a -bso0 -bsp0 ../media.7z .)
+# it stands for the player
+printf '#!/bin/sh\necho "$*" >> "%s"\n' "$tmp/played" > "$tmp/bin/ffplay"
+chmod +x "$tmp/bin/ffplay"
+# typing the start of a name selects it
+pick() { sleep 1; xdotool type "$1"; sleep 2; }
+# how many pixels of the window have exactly this color
+pixels() {
+  import -window "$window" "$tmp/shot.png"
+  convert "$tmp/shot.png" -fill black +opaque "$1" -fill white -opaque "$1" -format '%[fx:int(mean*w*h)]' info:
+}
+
+start "$tmp/media.7z"
+focus 'media.7z - SnugZip$'
+pick red
+red=$(pixels '#ff0000')
+[ "$red" -gt 10000 ] || fail "no preview of a picture: $red red pixels"
+echo "ok preview of a picture: $red red pixels"
+[ "$picture" = /dev/null ] || cp "$tmp/shot.png" "${picture%.png}-preview.png"
+pick blue
+blue=$(pixels '#0000ff')
+[ "$blue" -gt 10000 ] || fail "no preview of a PDF: $blue blue pixels"
+echo "ok preview of a PDF: $blue blue pixels"
+pick song
+press alt+p
+until_true grep -q -- '-protocol_whitelist file .*\.wav$' "$tmp/played" || fail 'the sound does not play'
+echo 'ok sound'
+
+pick sub
+press Return # opens the folder
+press Down
+press ctrl+e
+focus '^Extract$'
+press Return
+until_true test -f "$tmp/media/inner.txt" || fail 'the selected file is not extracted'
+[ ! -e "$tmp/media/media" ] || fail 'more than the selected file is extracted'
+echo 'ok only the selected file of a folder'
+focus 'media.7z - SnugZip$'
+press Return
+until_true grep -q '/sub/inner.txt$' "$tmp/opened" || fail "not opened: $(cat "$tmp/opened")"
+echo 'ok a file in a folder of the tree'
+press Delete
+focus '^SnugZip$'
+press Return
+gone() { ! "$z" l -ba "$tmp/media.7z" | grep -q inner.txt; }
+until_true gone || fail 'not deleted'
+echo 'ok delete'
+stop
+
+# the sidebar asks for the password only when the user wants it
+"$z" a -bso0 -bsp0 -psecret "$tmp/locked.zip" "$tmp/media/red.png"
+start "$tmp/locked.zip"
+focus 'locked.zip - SnugZip$'
+pick red
+press alt+s
+focus '^Password$'
+xdotool type secret
+press Return
+focus 'locked.zip - SnugZip$'
+sleep 2
+red=$(pixels '#ff0000')
+[ "$red" -gt 10000 ] || fail "no preview of a protected picture: $red red pixels"
+echo 'ok preview of a protected file'
+stop
 
 tar -czf "$tmp/packed.tar.gz" -C "$tmp/src" sub
 start "$tmp/packed.tar.gz"

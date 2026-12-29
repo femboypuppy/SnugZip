@@ -4,7 +4,7 @@ project(SnugZip CXX)
 set(CMAKE_CXX_STANDARD 17)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-add_executable(snugzip main.cpp Engine.cpp)
+add_executable(snugzip main.cpp Preview.cpp Engine.cpp)
 target_link_libraries(snugzip Qt6::Widgets)
 
 add_executable(engine_test ../../../../tests/linux_engine_test.cpp Engine.cpp)

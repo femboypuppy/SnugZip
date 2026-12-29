@@ -37,6 +37,7 @@ Unpack the file, and run `./install.sh` in its folder. It installs SnugZip for y
 Both are native Linux programs and need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36). Wine is not needed.
 
 The window is made for Linux, so it is not the same as the Windows one. It follows the theme of your desktop. It opens, extracts, makes and tests archives, adds and deletes files, and asks for passwords. Right-click the title "Size" or "Packed size" to choose units.
+The files are shown as a tree. The sidebar (F9) previews the selected picture, PDF, text or sound file. PDF needs `poppler` (Arch) or `poppler-utils` (Debian, Ubuntu), and sound needs `ffmpeg` or PipeWire. Most desktops have them already.
 A file that you open from an archive goes to your Linux program. After you save it there, go back to SnugZip (before you close it), and it asks to put the new version into the archive.
 
 Not in the Linux window yet:

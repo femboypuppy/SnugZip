@@ -2,6 +2,7 @@
 // shortcut: the texts are only in English, use the translations of Qt when somebody asks for them
 
 #include "Engine.h"
+#include "Preview.h"
 #include "../SnugZip/SnugZip.h"
 
 #include <QApplication>
@@ -31,7 +32,9 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyle>
@@ -39,6 +42,7 @@
 #include <QTimer>
 #include <QToolBar>
 #include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -52,6 +56,7 @@ enum Conflict { kReplace, kSkip, kKeepBoth };
 static const int kValueRole = Qt::UserRole;       // what a column is sorted by
 static const int kDirRole = Qt::UserRole + 1;
 static const int kPathRole = Qt::UserRole + 2;    // the path in the archive
+static const int kEntryRole = Qt::UserRole + 3;   // the number in the list of a file
 
 // one for all windows: a window can show an archive that another one extracted
 static QTemporaryDir &temporaryRoot()
@@ -143,27 +148,39 @@ class Item: public QTreeWidgetItem
 };
 
 
+// where new files go: into this folder, or next to this file
+static QString folderOf(const QTreeWidgetItem *item)
+{
+  if (!item)
+    return QString();
+  if (!item->data(kName, kDirRole).toBool())
+    item = item->parent();
+  return item ? item->data(kName, kPathRole).toString() : QString();
+}
+
+
 class Window: public QMainWindow
 {
   QString _archive;     // what the user opened
   QString _source;      // what snugz reads: for "tar.gz" it is the unpacked tar
-  QString _folder;      // the shown folder in the archive, "" or "a/b"
   QString _password;
   bool _passwordIsRight = false;
   bool _readOnly = false;
   QString _dot;         // "./", if snugz needs it in front of the names
   bool _busy = false;
   bool _asking = false;
+  int _count = 0;       // the files and folders in the archive
   QVector<Engine::Entry> _entries;
 
   struct Opened { QString root, path; QDateTime time; QFile::Permissions permissions; };
   QHash<QString, Opened> _opened;   // files that are open in other programs
 
   QTreeWidget *_list;
-  QLineEdit *_address;
   QStackedWidget *_pages;
+  QSplitter *_split;
+  Preview *_preview;
+  QTimer _previewLater;
   QList<QAction *> _needArchive, _needWrite;
-  QAction *_up;
 
 public:
   Window();
@@ -182,13 +199,15 @@ private:
   template <class F> Result withPassword(F f);
   bool hasRightPassword();
   bool list(const QString &file, QVector<Engine::Entry> &entries);
-  void showFolder(const QString &folder);
+  void fillTree();
+  void updatePreview();
+  QTreeWidgetItem *currentSelection() const;
   QStringList selectedPaths() const;
   void activate(QTreeWidgetItem *item);
   void openFile(const QString &path);
   void saveChangedFiles();
   void extract();
-  void add(const QStringList &files);
+  void add(const QStringList &files, const QString &folder);
   void remove();
   void test();
   void sizeMenu(const QPoint &point);
@@ -200,45 +219,47 @@ Window::Window()
 {
   setAttribute(Qt::WA_DeleteOnClose);
   setAcceptDrops(true);
-  resize(QSettings().value("size", QSize(900, 560)).toSize());
+  resize(QSettings().value("size", QSize(1050, 620)).toSize());
 
   _list = new QTreeWidget;
   _list->setHeaderLabels({ "Name", "Size", "Packed size", "Modified" });
-  _list->setRootIsDecorated(false);
+  _list->setExpandsOnDoubleClick(false); // activate() does it, also for the Enter key
   _list->setUniformRowHeights(true);
   _list->setSelectionMode(QAbstractItemView::ExtendedSelection);
   _list->setSortingEnabled(true);
   _list->sortByColumn(kName, Qt::AscendingOrder);
   _list->header()->setStretchLastSection(false);
   _list->header()->setSectionResizeMode(kName, QHeaderView::Stretch);
-  _list->setColumnWidth(kModified, 160);
+  for (const int column : { kSize, kPacked, kModified })
+    _list->header()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
   _list->header()->setContextMenuPolicy(Qt::CustomContextMenu);
   connect(_list->header(), &QWidget::customContextMenuRequested, this, [this](const QPoint &p) { sizeMenu(p); });
   connect(_list, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item) { activate(item); });
+  _previewLater.setSingleShot(true);
+  _previewLater.setInterval(150); // not for every file while an arrow key is held
+  connect(&_previewLater, &QTimer::timeout, this, [this] { updatePreview(); });
   connect(_list, &QTreeWidget::itemSelectionChanged, this, [this]
   {
     const int count = _list->selectedItems().size();
-    statusBar()->showMessage(itemCount(_list->topLevelItemCount())
-        + (count > 1 ? QString(", %1 selected").arg(count) : QString()));
+    statusBar()->showMessage(itemCount(_count) + (count > 1 ? QString(", %1 selected").arg(count) : QString()));
+    _previewLater.start();
   });
 
   auto *empty = new QLabel("Drop an archive here to open it,\nor drop files to make a new archive.");
   empty->setAlignment(Qt::AlignCenter);
   empty->setEnabled(false);
+  _preview = new Preview;
+  _split = new QSplitter;
+  _split->addWidget(_list);
+  _split->addWidget(_preview);
+  _split->setStretchFactor(0, 1);
+  _split->setCollapsible(0, false);
+  _split->setSizes({ 740, 310 });
+  _split->restoreState(QSettings().value("split").toByteArray());
   _pages = new QStackedWidget;
   _pages->addWidget(empty);
-  _pages->addWidget(_list);
-
-  _address = new QLineEdit;
-  _address->setReadOnly(true);
-
-  auto *central = new QWidget;
-  auto *layout = new QVBoxLayout(central);
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(0);
-  layout->addWidget(_address);
-  layout->addWidget(_pages);
-  setCentralWidget(central);
+  _pages->addWidget(_split);
+  setCentralWidget(_pages);
 
   const auto action = [this](const QString &text, const char *icon, QStyle::StandardPixmap fallback,
       const QKeySequence &key, auto slot)
@@ -258,17 +279,19 @@ Window::Window()
   QAction *make = action("&New", "document-new", QStyle::SP_FileIcon, QKeySequence::New, [this] { create({}); });
   QAction *unpack = action("&Extract", "archive-extract", QStyle::SP_ArrowDown, QKeySequence("Ctrl+E"), [this] { extract(); });
   QAction *addFiles = action("&Add files", "archive-insert", QStyle::SP_FileDialogNewFolder, QKeySequence("Ctrl+I"), [this]
-      { add(QFileDialog::getOpenFileNames(this, "Add files")); });
+  {
+    const QString folder = folderOf(currentSelection());
+    add(QFileDialog::getOpenFileNames(this, folder.isEmpty() ? "Add files" : "Add files to " + folder), folder);
+  });
   QAction *addFolder = action("Add &folder", "folder-new", QStyle::SP_DirIcon, QKeySequence(), [this]
   {
-    const QString path = QFileDialog::getExistingDirectory(this, "Add a folder");
+    const QString folder = folderOf(currentSelection());
+    const QString path = QFileDialog::getExistingDirectory(this, folder.isEmpty() ? "Add a folder" : "Add a folder to " + folder);
     if (!path.isEmpty())
-      add({ path });
+      add({ path }, folder);
   });
   QAction *check = action("&Test", "dialog-ok-apply", QStyle::SP_DialogApplyButton, QKeySequence("Ctrl+T"), [this] { test(); });
   QAction *del = action("&Delete", "edit-delete", QStyle::SP_TrashIcon, QKeySequence::Delete, [this] { remove(); });
-  _up = action("&Up", "go-up", QStyle::SP_FileDialogToParent, QKeySequence(Qt::Key_Backspace), [this]
-      { showFolder(_folder.section('/', 0, -2)); });
   QAction *quit = action("&Quit", "application-exit", QStyle::SP_DialogCloseButton, QKeySequence::Quit, []
       { qApp->closeAllWindows(); });
   QAction *about = action("&About SnugZip", "help-about", QStyle::SP_MessageBoxInformation, QKeySequence(), [this]
@@ -283,14 +306,25 @@ Window::Window()
   file->addActions({ open, make });
   file->addSeparator();
   file->addAction(quit);
-  menuBar()->addMenu("&Archive")->addActions({ unpack, addFiles, addFolder, del, check, _up });
+  menuBar()->addMenu("&Archive")->addActions({ unpack, addFiles, addFolder, del, check });
+  QAction *sidebar = menuBar()->addMenu("&View")->addAction("&Sidebar with preview");
+  sidebar->setShortcut(Qt::Key_F9);
+  sidebar->setCheckable(true);
+  sidebar->setChecked(QSettings().value("sidebar", true).toBool());
+  _preview->setVisible(sidebar->isChecked());
+  connect(sidebar, &QAction::toggled, this, [this](bool on)
+  {
+    QSettings().setValue("sidebar", on);
+    _preview->setVisible(on);
+    updatePreview();
+  });
   menuBar()->addMenu("&Help")->addAction(about);
 
   QToolBar *bar = addToolBar("Toolbar");
   bar->setObjectName("toolbar");
   bar->setMovable(false);
   bar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-  bar->addActions({ _up, open, make });
+  bar->addActions({ open, make });
   bar->addSeparator();
   bar->addActions({ unpack, addFiles, del, check });
 
@@ -311,8 +345,6 @@ void Window::updateActions()
     a->setEnabled(open);
   for (QAction *a : _needWrite)
     a->setEnabled(open && !_readOnly);
-  _up->setEnabled(!_folder.isEmpty());
-  _address->setVisible(open);
   _pages->setCurrentIndex(open ? 1 : 0);
 }
 
@@ -484,50 +516,76 @@ bool Window::openArchive(const QString &path)
   _source = source;
   _readOnly = readOnly;
   _entries = entries;
-  _passwordIsRight = false;
+  // only an archive with hidden names has asked already, and so this password is right
+  _passwordIsRight = !_password.isEmpty();
   _opened.clear();
   setWindowTitle(QFileInfo(full).fileName() + " - SnugZip");
-  showFolder(QString());
+  _preview->clear();
+  _list->clear(); // nothing stays open from the old archive
+  fillTree();
+  _list->setFocus();
   return true;
 }
 
 
-void Window::showFolder(const QString &folder)
+// all folders of the archive as a tree. Open folders and the selection stay
+// shortcut: all items are made at once, make the children on demand if huge archives are slow
+void Window::fillTree()
 {
-  _folder = folder;
-  const QString prefix = folder.isEmpty() ? QString() : folder + '/';
+  QSet<QString> open, selected;
+  for (QTreeWidgetItemIterator i(_list); *i; ++i)
+  {
+    const QString path = (*i)->data(kName, kPathRole).toString();
+    if ((*i)->isExpanded())
+      open.insert(path);
+    if ((*i)->isSelected())
+      selected.insert(path);
+  }
+
   QHash<QString, Item *> items;
+  _list->setSortingEnabled(false);
+  _list->clear();
+  for (int number = 0; number < _entries.size(); number++)
+  {
+    const Engine::Entry &e = _entries[number];
+    Item *parent = nullptr;
+    for (int start = 0, end = 0; start < e.path.size(); start = end + 1)
+    {
+      end = e.path.indexOf('/', start);
+      if (end < 0)
+        end = e.path.size();
+      if (end == start)
+        continue;
+      const QString path = e.path.left(end);
+      Item *&item = items[path];
+      if (!item)
+      {
+        item = new Item;
+        item->setText(kName, e.path.mid(start, end - start));
+        item->setData(kName, kPathRole, path);
+        item->setTextAlignment(kSize, Qt::AlignRight | Qt::AlignVCenter);
+        item->setTextAlignment(kPacked, Qt::AlignRight | Qt::AlignVCenter);
+        if (parent)
+          parent->addChild(item);
+        else
+          _list->addTopLevelItem(item);
+      }
+      const bool last = end == e.path.size();
+      if (!last || e.dir)
+        item->setData(kName, kDirRole, true);
+      else
+        item->setData(kName, kEntryRole, number);
+      if (last)
+        item->setText(kModified, e.modified);
+      item->setData(kSize, kValueRole, item->data(kSize, kValueRole).toLongLong() + e.size);
+      item->setData(kPacked, kValueRole, item->data(kPacked, kValueRole).toLongLong() + e.packed);
+      parent = item;
+    }
+  }
+
   const int sizeUnit = QSettings().value("unit/size", kAuto).toInt();
   const int packedUnit = QSettings().value("unit/packed", kAuto).toInt();
   static const QMimeDatabase mimes;
-  _list->setSortingEnabled(false);
-  _list->clear();
-  for (const Engine::Entry &e : _entries)
-  {
-    if (!e.path.startsWith(prefix))
-      continue;
-    const QString rest = e.path.mid(prefix.size());
-    const QString name = rest.section('/', 0, 0);
-    if (name.isEmpty())
-      continue;
-    const bool below = rest.size() > name.size(); // it is in a subfolder
-    Item *&item = items[name];
-    if (!item)
-    {
-      item = new Item;
-      item->setText(kName, name);
-      item->setData(kName, kPathRole, prefix + name);
-      item->setTextAlignment(kSize, Qt::AlignRight | Qt::AlignVCenter);
-      item->setTextAlignment(kPacked, Qt::AlignRight | Qt::AlignVCenter);
-      _list->addTopLevelItem(item);
-    }
-    if (below || e.dir)
-      item->setData(kName, kDirRole, true);
-    if (!below)
-      item->setText(kModified, e.modified);
-    item->setData(kSize, kValueRole, item->data(kSize, kValueRole).toLongLong() + e.size);
-    item->setData(kPacked, kValueRole, item->data(kPacked, kValueRole).toLongLong() + e.packed);
-  }
   for (Item *item : std::as_const(items))
   {
     const bool dir = item->data(kName, kDirRole).toBool();
@@ -540,12 +598,57 @@ void Window::showFolder(const QString &folder)
       item->setText(kPacked, formatSize(packed, packedUnit));
   }
   _list->setSortingEnabled(true);
-  _address->setText(QFileInfo(_archive).fileName() + '/' + prefix);
-  statusBar()->showMessage(itemCount(items.size()));
-  if (_list->topLevelItemCount())
-    _list->setCurrentItem(_list->topLevelItem(0));
+
+  for (auto i = items.cbegin(); i != items.cend(); ++i)
+  {
+    if (open.contains(i.key()))
+      i.value()->setExpanded(true);
+    if (selected.contains(i.key()))
+      i.value()->setSelected(true);
+  }
+  // for the keyboard, but not selected: "add files" would go there
+  if (selected.isEmpty() && _list->topLevelItemCount())
+    _list->setCurrentItem(_list->topLevelItem(0), kName, QItemSelectionModel::NoUpdate);
+  _count = items.size();
+  statusBar()->showMessage(itemCount(_count));
   updateActions();
-  _list->setFocus();
+  _previewLater.start();
+}
+
+
+// the sidebar follows the selection
+void Window::updatePreview()
+{
+  if (_archive.isEmpty() || _preview->isHidden())
+  {
+    _preview->clear();
+    return;
+  }
+  const QList<QTreeWidgetItem *> selected = _list->selectedItems();
+  if (selected.size() != 1)
+  {
+    _preview->clear();
+    const QString name = QFileInfo(_archive).fileName();
+    _preview->describe(QIcon::fromTheme("package-x-generic", style()->standardIcon(QStyle::SP_FileIcon)),
+        selected.isEmpty() ? name : itemCount(selected.size()) + " selected",
+        selected.isEmpty() ? formatSize(QFileInfo(_archive).size(), kAuto) : QString());
+    return;
+  }
+  const QTreeWidgetItem *item = selected.first();
+  const QString size = item->text(kSize);
+  if (item->data(kName, kDirRole).toBool())
+  {
+    _preview->clear();
+    _preview->describe(item->icon(kName), item->text(kName), "Folder, " + itemCount(item->childCount()) + "\n" + size);
+    return;
+  }
+  const Engine::Entry &e = _entries[item->data(kName, kEntryRole).toInt()];
+  const QMimeType type = QMimeDatabase().mimeTypeForFile(item->text(kName), QMimeDatabase::MatchExtension);
+  if (e.encrypted && !_passwordIsRight)
+    _preview->showLocked([this] { if (!_busy && hasRightPassword()) updatePreview(); });
+  else
+    _preview->showFile(_source, _dot + e.path, _password, e.size);
+  _preview->describe(item->icon(kName), item->text(kName), type.comment() + "\n" + size + "\n" + e.modified);
 }
 
 
@@ -569,16 +672,30 @@ void Window::sizeMenu(const QPoint &point)
   if (const QAction *chosen = menu.exec(_list->header()->mapToGlobal(point)))
   {
     QSettings().setValue(key, chosen->data());
-    showFolder(_folder);
+    fillTree();
   }
 }
 
 
+QTreeWidgetItem *Window::currentSelection() const
+{
+  const QList<QTreeWidgetItem *> selected = _list->selectedItems();
+  return selected.size() == 1 ? selected.first() : nullptr;
+}
+
+
+// the selected items, without those that are inside a selected folder
 QStringList Window::selectedPaths() const
 {
   QStringList paths;
   for (const QTreeWidgetItem *item : _list->selectedItems())
-    paths << item->data(kName, kPathRole).toString();
+  {
+    bool inside = false;
+    for (const QTreeWidgetItem *up = item->parent(); up; up = up->parent())
+      inside = inside || up->isSelected();
+    if (!inside)
+      paths << item->data(kName, kPathRole).toString();
+  }
   return paths;
 }
 
@@ -587,11 +704,10 @@ void Window::activate(QTreeWidgetItem *item)
 {
   if (_busy)
     return;
-  const QString path = item->data(kName, kPathRole).toString();
   if (item->data(kName, kDirRole).toBool())
-    showFolder(path);
+    item->setExpanded(!item->isExpanded());
   else
-    openFile(path);
+    openFile(item->data(kName, kPathRole).toString());
 }
 
 
@@ -652,7 +768,10 @@ void Window::saveChangedFiles()
     const Result result = run("Saving " + o.path, { "a" }, { _source, o.path }, _password, o.root);
     QFile::setPermissions(file, current);
     if (result == Result::Ok)
-      list(_source, _entries);
+    {
+      if (list(_source, _entries))
+        fillTree();
+    }
     else
       QMessageBox::warning(this, "SnugZip", "The archive was not changed. Copy your new version before you close SnugZip:\n" + file);
   }
@@ -677,7 +796,9 @@ void Window::closeEvent(QCloseEvent *event)
     return;
   }
   saveChangedFiles();
+  _preview->clear(); // stops sound, and deletes its temporary files
   QSettings().setValue("size", size());
+  QSettings().setValue("split", _split->saveState());
   event->accept();
 }
 
@@ -711,10 +832,10 @@ void Window::extract()
   subfolder->setChecked(true);
   form->addRow(subfolder);
   QCheckBox *only = nullptr;
-  if (selected.size() > 1 || (selected.size() == 1 && _list->topLevelItemCount() > 1))
+  if (!selected.isEmpty())
   {
     only = new QCheckBox(QString("Only the selected items (%1)").arg(selected.size()));
-    only->setChecked(selected.size() > 1);
+    only->setChecked(true);
     form->addRow(only);
   }
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
@@ -736,12 +857,27 @@ void Window::extract()
     return;
   }
 
-  // selected items go into the target without the folders above them
-  const QString prefix = selected.isEmpty() || _folder.isEmpty() ? QString() : _folder + '/';
+  // selected items go into the target without the folders that all of them are in
+  QString prefix;
+  if (!selected.isEmpty())
+  {
+    QString common = selected.first().section('/', 0, -2);
+    for (const QString &path : std::as_const(selected))
+      while (!common.isEmpty() && !path.startsWith(common + '/'))
+        common = common.section('/', 0, -2);
+    if (!common.isEmpty())
+      prefix = common + '/';
+  }
+  const auto wanted = [&](const QString &path)
+  {
+    for (const QString &s : std::as_const(selected))
+      if (path == s || path.startsWith(s + '/'))
+        return true;
+    return selected.isEmpty();
+  };
   bool conflicts = false;
   for (const Engine::Entry &e : _entries)
-    if (!e.dir && e.path.startsWith(prefix) && Engine::isSafePath(e.path)
-        && (selected.isEmpty() || selected.contains(prefix + e.path.mid(prefix.size()).section('/', 0, 0)))
+    if (!e.dir && wanted(e.path) && Engine::isSafePath(e.path)
         && QFileInfo::exists(target + '/' + e.path.mid(prefix.size())))
       conflicts = true;
   Conflict conflict = kReplace;
@@ -780,10 +916,11 @@ void Window::extract()
   if (stage)
     for (const QString &path : std::as_const(selected))
     {
-      const QString from = stage->filePath(path);
-      if ((QFileInfo::exists(from) || QFileInfo(from).isSymLink())
-          && !moveTree(from, target + '/' + path.section('/', -1), conflict))
-        QMessageBox::warning(this, "SnugZip", "Cannot write " + path.section('/', -1));
+      // ".." would move a file of the user that is outside of the temporary folder
+      const QString from = stage->filePath(path), to = target + '/' + path.mid(prefix.size());
+      if (Engine::isSafePath(path) && (QFileInfo::exists(from) || QFileInfo(from).isSymLink())
+          && (!QDir().mkpath(QFileInfo(to).path()) || !moveTree(from, to, conflict)))
+        QMessageBox::warning(this, "SnugZip", "Cannot write " + to);
     }
   statusBar()->showMessage("Extracted to " + target);
 }
@@ -921,25 +1058,25 @@ void Window::create(const QStringList &files)
 }
 
 
-void Window::add(const QStringList &files)
+void Window::add(const QStringList &files, const QString &into)
 {
   if (files.isEmpty() || _readOnly || !hasRightPassword())
     return;
   QStringList names = { _source };
   QTemporaryDir stage;
   QString folder;
-  if (_folder.isEmpty())
+  if (into.isEmpty())
     for (const QString &file : files)
       names << QFileInfo(file).absoluteFilePath();
   else
   {
     // links with the paths of the archive: snugz follows them
     folder = stage.path();
-    if (!Engine::isSafePath(_folder) || !QDir(folder).mkpath(_folder))
+    if (!Engine::isSafePath(into) || !QDir(folder).mkpath(into))
       return;
     for (const QString &file : files)
     {
-      const QString name = _folder + '/' + QFileInfo(file).fileName();
+      const QString name = into + '/' + QFileInfo(file).fileName();
       if (!QFile::link(QFileInfo(file).absoluteFilePath(), folder + '/' + name))
         continue;
       names << name;
@@ -948,7 +1085,7 @@ void Window::add(const QStringList &files)
   if (run("Adding to " + QFileInfo(_archive).fileName(), { "a" }, names, _password, folder) != Result::Ok)
     return;
   if (list(_source, _entries))
-    showFolder(_folder);
+    fillTree();
 }
 
 
@@ -964,7 +1101,7 @@ void Window::remove()
   if (run("Deleting", { "d" }, QStringList{ _source } + selected, _password) != Result::Ok)
     return;
   if (list(_source, _entries))
-    showFolder(_folder);
+    fillTree();
 }
 
 
@@ -993,8 +1130,12 @@ void Window::dropEvent(QDropEvent *event)
   if (files.isEmpty() || _busy)
     return;
   event->acceptProposedAction();
+  // a drop on a folder of the tree adds into it
+  const QPoint point = _list->viewport()->mapFromGlobal(mapToGlobal(event->position().toPoint()));
+  const QString folder = _list->isVisible() && _list->viewport()->rect().contains(point) ?
+      folderOf(_list->itemAt(point)) : QString();
   // later: the program that gave the files must not wait for the dialogs
-  QTimer::singleShot(0, this, [this, files]
+  QTimer::singleShot(0, this, [this, files, folder]
   {
     if (_archive.isEmpty())
     {
@@ -1004,8 +1145,9 @@ void Window::dropEvent(QDropEvent *event)
         create(files);
     }
     else if (!_readOnly && QMessageBox::question(this, "SnugZip",
-          "Add " + itemCount(files.size()) + " to this archive?") == QMessageBox::Yes)
-      add(files);
+          "Add " + itemCount(files.size()) + (folder.isEmpty() ? QString(" to this archive?") : " to \"" + folder + "\"?"))
+          == QMessageBox::Yes)
+      add(files, folder);
   });
 }
 

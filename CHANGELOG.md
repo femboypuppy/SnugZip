@@ -10,6 +10,8 @@ SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip its
 - Linux: the package is much smaller.
 
 ### Added
+- Linux: the files of an archive are shown as a tree, with arrows to open folders.
+- Linux: a sidebar previews the selected picture, PDF, text or sound file.
 - Linux: when you change a file that you opened from an archive, SnugZip asks to put it back into the archive.
 
 ### Removed
