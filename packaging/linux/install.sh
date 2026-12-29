@@ -16,6 +16,8 @@ remove() {
 if [ "$1" = --uninstall ]; then
   remove
   rm -rf "$data/snugzip-wine"
+  # the list of programs that open each file type must not name SnugZip any more
+  update-desktop-database "$data/applications" 2>/dev/null || true
   echo 'SnugZip and its settings are removed.'
   exit
 fi

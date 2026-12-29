@@ -107,7 +107,6 @@ if [ -d "$HOME/.local/share/snugzip/windows" ]; then
   import -window "$window" "$tmp/cjk.png"
   for row in 113 131; do convert "$tmp/cjk.png" -crop "40x11+22+$row" +repage "$tmp/row$row.png"; done
   differ=$(compare -metric AE "$tmp/row113.png" "$tmp/row131.png" null: 2>&1 || true)
-  echo "IMG $(convert "$tmp/cjk.png" -crop 420x90+0+95 png:- | base64 -w0)" # TEMPORARY, to look at it in the log
   # newer ImageMagick prints a decimal number, so awk compares it
   awk -v d="${differ%% *}" 'BEGIN { exit !(d + 0 > 20) }' || fail "CJK names are boxes: the rows differ in $differ pixels"
   echo "ok CJK names have their letters: the rows differ in $differ pixels"
@@ -116,6 +115,10 @@ fi
 
 cd "$tmp"
 "$HOME/.local/share/snugzip/install.sh" --uninstall
-left=$(find "$HOME/.local" ! -type d)
+# mimeinfo.cache and intent.cache belong to the desktop: they stay, but without SnugZip
+left=$(find "$HOME/.local" ! -type d ! -name mimeinfo.cache ! -name intent.cache)
+if [ -d "$HOME/.local/share/applications" ] && grep -rqi snugzip "$HOME/.local/share/applications"; then
+  fail 'a desktop index still names SnugZip'
+fi
 [ -z "$left" ] || fail "left after uninstall: $left"
 echo 'ok uninstall'
