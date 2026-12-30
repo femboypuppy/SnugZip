@@ -4,10 +4,8 @@ import pathlib
 import tempfile
 import time
 
-import gi
-
-gi.require_version('Nautilus', '4.0')
-from gi.repository import Gio, Nautilus
+# the version that is installed, as the menu takes it too: Nautilus has asked for its own before it loads the menu
+from gi.repository import Gio
 
 tmp = pathlib.Path(tempfile.mkdtemp())
 # it stands for SnugZip, and writes down how it was started
