@@ -5,6 +5,7 @@ SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip its
 ## [1.3.0]
 
 ### Added
+- Files for an Arch package (AUR) and for winget, see BUILD.md.
 - SnugZip tells you when there is a newer version, on Windows and Linux. It asks GitHub once a day and installs nothing. You can turn it off: on Windows in Options > Appearance, on Linux in the Help menu.
 
 ## [1.2.0]
