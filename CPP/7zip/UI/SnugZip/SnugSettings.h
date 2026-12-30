@@ -10,6 +10,7 @@ struct CSnugSettings
   unsigned Theme;         // ETheme
   unsigned SizeUnit;      // ESizeUnit
   unsigned PackSizeUnit;  // ESizeUnit
+  unsigned Updates;       // 1: tell about new versions
 
   void Load();
   void Save() const;

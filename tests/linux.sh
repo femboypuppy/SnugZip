@@ -15,7 +15,7 @@ trap finish EXIT
 fail() { echo "FAILED: $*" >&2; exit 1; }
 
 export HOME="$tmp/home" LANG=C.UTF-8
-unset XDG_DATA_HOME
+unset XDG_DATA_HOME XDG_CONFIG_HOME
 mkdir -p "$HOME" "$tmp/package" "$tmp/src/sub"
 tar -xzf "$package" -C "$tmp/package"
 "$tmp"/package/*/install.sh
@@ -55,6 +55,22 @@ if [ -n "${SNUGZIP_TEST_PLASMA:-}" ]; then
   { cat /usr/share/color-schemes/BreezeDark.colors; printf '\n[Icons]\nTheme=breeze-dark\n'; } > "$HOME/.config/kdeglobals"
 fi
 
+# it stands for GitHub, which forwards "releases/latest" to the newest version
+cat > "$tmp/server.py" <<'END'
+import http.server, sys
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.send_response(302)
+        self.send_header('Location', 'https://github.com/femboypuppy/SnugZip/releases/tag/v99.0.0')
+        self.end_headers()
+server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+open(sys.argv[1], 'w').write(str(server.server_port))
+server.serve_forever()
+END
+python3 "$tmp/server.py" "$tmp/port" 2>/dev/null & pids+=($!)
+for _ in $(seq 50); do [ -s "$tmp/port" ] && break; sleep .1; done
+export SNUGZIP_UPDATE_URL="http://127.0.0.1:$(cat "$tmp/port")/" no_proxy=127.0.0.1
+
 Xvfb -displayfd 3 -screen 0 1280x900x24 3> "$tmp/display" 2>/dev/null & pids+=($!)
 for _ in $(seq 50); do [ -s "$tmp/display" ] && break; sleep .1; done
 DISPLAY=":$(cat "$tmp/display")"; export DISPLAY
@@ -78,6 +94,20 @@ start() { "$HOME/.local/bin/snugzip" "$@" > "$tmp/log" 2>&1 & program=$!; pids+=
 press() { xdotool key "$@"; sleep 1; }
 until_true() { for _ in $(seq 40); do if "$@" > /dev/null 2>&1; then return; fi; sleep .5; done; return 1; }
 stop() { kill "$program"; wait "$program" 2>/dev/null || true; }
+
+# a newer version is shown, and its button opens the download page
+start
+focus '^SnugZip$'
+sleep 2
+press alt+d
+until_true grep -qx 'https://github.com/femboypuppy/SnugZip/releases/latest' "$tmp/opened" ||
+  fail "no notice about a new version: $(cat "$tmp/opened" 2>/dev/null)"
+echo 'ok notice about a new version'
+stop
+rm "$tmp/opened"
+# the other tests are without the notice
+mkdir -p "$HOME/.config/SnugZip"
+printf '[updates]\ncheck=false\n' > "$HOME/.config/SnugZip/SnugZip.conf"
 
 (cd sub && "$z" a -bso0 -bsp0 '../../one file.7z' text*)
 start "$tmp/one file.7z"

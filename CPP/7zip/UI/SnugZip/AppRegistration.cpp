@@ -17,6 +17,7 @@
 
 #include "AppRegistration.h"
 #include "SnugZip.h"
+#include "UpdateCheck.h"
 
 using namespace NWindows;
 
@@ -162,6 +163,12 @@ static void UnregisterApp()
 
 bool RunAppCommand(const UString &command, int &exitCode)
 {
+  if (command.IsEqualTo("--latest-version"))
+  {
+    // the exit code is 0x010300 for 1.3.0. tests\smoke.ps1 uses it
+    exitCode = (int)GetLatestVersion();
+    return true;
+  }
   if (command.IsEqualTo("--register-app"))
     exitCode = (RegisterApp() == ERROR_SUCCESS) ? 0 : 1;
   else if (command.IsEqualTo("--unregister-app"))

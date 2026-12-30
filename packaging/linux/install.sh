@@ -40,7 +40,7 @@ cp snugzip.png "$data/icons/hicolor/256x256/apps"
 sed "s|@APP@|$app|" snugzip.desktop > "$data/applications/snugzip.desktop"
 update-desktop-database "$data/applications" 2>/dev/null || true
 if ldd "$app/snugzip" 2>&1 | grep -q 'not found'; then
-  echo 'The SnugZip window needs Qt 6. Install "qt6-base" (Arch) or "libqt6widgets6" (Debian, Ubuntu).'
+  echo 'The SnugZip window needs Qt 6. Install "qt6-base" (Arch) or "libqt6widgets6" and "libqt6network6" (Debian, Ubuntu).'
 fi
 if [ -d "$data/snugzip-wine" ]; then
   echo "The window does not use Wine any more. You can delete the folder $data/snugzip-wine"

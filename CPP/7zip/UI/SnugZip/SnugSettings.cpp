@@ -17,6 +17,7 @@ static LPCTSTR const kKeyPath = TEXT("Software\\SnugZip\\FM");
 static LPCTSTR const kTheme = TEXT("Theme");
 static LPCTSTR const kSizeUnit = TEXT("SizeUnit");
 static LPCTSTR const kPackSizeUnit = TEXT("PackSizeUnit");
+static LPCTSTR const kUpdates = TEXT("UpdateCheck");
 
 static unsigned ReadEnum(NRegistry::CKey &key, LPCTSTR name, unsigned numValues, unsigned defaultValue)
 {
@@ -34,6 +35,7 @@ void CSnugSettings::Load()
   Theme = ReadEnum(key, kTheme, kTheme_Count, kTheme_System);
   SizeUnit = ReadEnum(key, kSizeUnit, kUnit_Count, kUnit_Auto);
   PackSizeUnit = ReadEnum(key, kPackSizeUnit, kUnit_Count, kUnit_Auto);
+  Updates = ReadEnum(key, kUpdates, 2, 1);
 }
 
 void CSnugSettings::Save() const
@@ -44,6 +46,7 @@ void CSnugSettings::Save() const
   key.SetValue(kTheme, (UInt32)Theme);
   key.SetValue(kSizeUnit, (UInt32)SizeUnit);
   key.SetValue(kPackSizeUnit, (UInt32)PackSizeUnit);
+  key.SetValue(kUpdates, (UInt32)Updates);
 }
 
 unsigned CSnugSettings::ReadTheme()

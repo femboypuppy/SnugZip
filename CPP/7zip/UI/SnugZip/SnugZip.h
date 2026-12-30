@@ -4,9 +4,9 @@
 #define SNUGZIP_INC_SNUGZIP_H
 
 #define SNUG_VER_MAJOR 1
-#define SNUG_VER_MINOR 2
+#define SNUG_VER_MINOR 3
 #define SNUG_VER_PATCH 0
-#define SNUG_VERSION "1.2.0"
+#define SNUG_VERSION "1.3.0"
 
 #define SNUG_URL "https://github.com/femboypuppy/SnugZip"
 #define SNUG_UPSTREAM_URL "https://github.com/ip7z/7zip"

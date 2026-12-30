@@ -3,7 +3,7 @@
 
 #include "Engine.h"
 #include "Preview.h"
-#include "../SnugZip/SnugZip.h"
+#include "../SnugZip/Version.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -29,6 +29,8 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMimeDatabase>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -186,6 +188,7 @@ public:
   Window();
   bool openArchive(const QString &path);
   void create(const QStringList &files);
+  void checkForNewVersion();
 
 protected:
   void changeEvent(QEvent *event) override;
@@ -212,6 +215,7 @@ private:
   void test();
   void sizeMenu(const QPoint &point);
   void updateActions();
+  void showNewVersion(unsigned version);
 };
 
 
@@ -318,7 +322,12 @@ Window::Window()
     _preview->setVisible(on);
     updatePreview();
   });
-  menuBar()->addMenu("&Help")->addAction(about);
+  QMenu *help = menuBar()->addMenu("&Help");
+  QAction *updates = help->addAction("Tell me about &new versions");
+  updates->setCheckable(true);
+  updates->setChecked(QSettings().value("updates/check", true).toBool());
+  connect(updates, &QAction::toggled, this, [](bool on) { QSettings().setValue("updates/check", on); });
+  help->addAction(about);
 
   QToolBar *bar = addToolBar("Toolbar");
   bar->setObjectName("toolbar");
@@ -346,6 +355,50 @@ void Window::updateActions()
   for (QAction *a : _needWrite)
     a->setEnabled(open && !_readOnly);
   _pages->setCurrentIndex(open ? 1 : 0);
+}
+
+
+// a button in the status bar. It only opens the download page: SnugZip installs nothing by itself
+void Window::showNewVersion(unsigned version)
+{
+  if (version <= NSnug::kThisVersion)
+    return;
+  auto *button = new QPushButton(QString("SnugZip %1.%2.%3 is out. &Download")
+      .arg(version >> 16).arg((version >> 8) & 0xFF).arg(version & 0xFF));
+  button->setFlat(true);
+  connect(button, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl(SNUG_LATEST_URL)); });
+  statusBar()->addPermanentWidget(button);
+}
+
+
+// asks GitHub at most once a day, and keeps the answer for the other starts
+void Window::checkForNewVersion()
+{
+  QSettings settings;
+  if (!settings.value("updates/check", true).toBool())
+    return;
+  if (settings.value("updates/day").toString() == QDate::currentDate().toString(Qt::ISODate))
+  {
+    showNewVersion(settings.value("updates/version").toUInt());
+    return;
+  }
+  settings.setValue("updates/day", QDate::currentDate().toString(Qt::ISODate));
+  auto *network = new QNetworkAccessManager(this);
+  // the tests use a server on this computer
+  QNetworkRequest request(QUrl(qEnvironmentVariable("SNUGZIP_UPDATE_URL", SNUG_LATEST_URL)));
+  request.setHeader(QNetworkRequest::UserAgentHeader, "SnugZip");
+  request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+  request.setTransferTimeout(10000);
+  QNetworkReply *reply = network->head(request);
+  connect(reply, &QNetworkReply::finished, this, [this, network, reply]
+  {
+    // the address that GitHub forwards to has the version
+    const unsigned version = NSnug::VersionFromUrl(reply->header(QNetworkRequest::LocationHeader).toUrl().toEncoded().constData());
+    if (version)
+      QSettings().setValue("updates/version", version);
+    showNewVersion(version);
+    network->deleteLater();
+  });
 }
 
 
@@ -1163,6 +1216,7 @@ int main(int argc, char **argv)
   const QStringList args = app.arguments().mid(1);
   auto *window = new Window;
   window->show();
+  window->checkForNewVersion();
   if (args.size() == 1 && !QFileInfo(args[0]).isDir())
     window->openArchive(args[0]);
   else if (!args.isEmpty())

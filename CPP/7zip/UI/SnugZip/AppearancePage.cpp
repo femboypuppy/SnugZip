@@ -40,12 +40,13 @@ bool CAppearancePage::OnInit()
 
   AddUnits(_size, st.SizeUnit);
   AddUnits(_packSize, st.PackSizeUnit);
+  CheckButton(IDC_SNUG_UPDATES, st.Updates != 0);
   return CPropertyPage::OnInit();
 }
 
 bool CAppearancePage::OnCommand(unsigned code, unsigned itemID, LPARAM param)
 {
-  if (code == CBN_SELCHANGE)
+  if (code == CBN_SELCHANGE || (code == BN_CLICKED && itemID == IDC_SNUG_UPDATES))
   {
     Changed();
     return true;
@@ -59,6 +60,7 @@ LONG CAppearancePage::OnApply()
   st.Theme = (unsigned)_theme.GetCurSel();
   st.SizeUnit = (unsigned)_size.GetCurSel();
   st.PackSizeUnit = (unsigned)_packSize.GetCurSel();
+  st.Updates = IsButtonCheckedBool(IDC_SNUG_UPDATES) ? 1 : 0;
   st.Save();
   UpdateTheme();
   return PSNRET_NOERROR;

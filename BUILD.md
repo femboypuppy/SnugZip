@@ -50,5 +50,10 @@ The window is in `CPP/7zip/UI/SnugZipQt`. It does its work with `snugz`, and the
 
 ## Release
 
-1. Set the version in `CPP/7zip/UI/SnugZip/SnugZip.h`, and describe it in `CHANGELOG.md`.
+1. Set the version in `CPP/7zip/UI/SnugZip/SnugZip.h` and `pkgver` in `packaging/aur/PKGBUILD`, and describe it in `CHANGELOG.md`.
 2. On GitHub, open Actions > Release > Run workflow, with the branch `main`. Or push the tag `v<version>`. GitHub Actions builds and tests everything, and publishes the release with checksums and the source archive.
+
+After the release, two places need the new version. Each one needs your own account:
+
+- **AUR** (Arch): on Arch Linux, run `packaging/aur/publish.sh`. The first time, make an account at <https://aur.archlinux.org> and add your SSH key to it.
+- **winget** (Windows): the release has `SnugZip-<version>-winget.zip`. Unpack it into your fork of <https://github.com/microsoft/winget-pkgs> (it has the same folders), and open a pull request. The website of GitHub can upload the three files.

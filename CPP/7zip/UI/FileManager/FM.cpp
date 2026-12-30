@@ -35,6 +35,7 @@
 
 #include "../SnugZip/AppRegistration.h"
 #include "../SnugZip/Theme.h"
+#include "../SnugZip/UpdateCheck.h"
 
 #include "App.h"
 #include "FormatUtils.h"
@@ -658,6 +659,7 @@ static int WINAPI WinMain2(int nCmdShow)
   MSG msg;
   if (!InitInstance (nCmdShow))
     return FALSE;
+  NSnug::StartUpdateCheck(g_HWND);
 
   // we will load Global_Codecs at first use instead.
   /*
@@ -1061,6 +1063,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
       
     case NSnug::kThemeChangedMessage:
       g_App.ThemeWasChanged();
+      return 0;
+
+    case NSnug::kNewVersionMessage:
+      NSnug::ShowNewVersion(hWnd, (unsigned)wParam);
       return 0;
     
     case WM_NOTIFY:

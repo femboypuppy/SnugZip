@@ -1,0 +1,37 @@
+# Maintainer: femboypuppy <https://github.com/femboypuppy>
+pkgname=snugzip
+pkgver=1.3.0
+pkgrel=1
+pkgdesc='File archiver with the compression of 7-Zip and a Qt 6 window (unofficial fork)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/femboypuppy/SnugZip'
+license=('LGPL-2.1-or-later' 'BSD-2-Clause' 'BSD-3-Clause' 'LicenseRef-UnRAR')
+depends=('glibc' 'hicolor-icon-theme' 'libgcc' 'libstdc++' 'qt6-base')
+makedepends=('cmake')
+optdepends=('poppler: preview of PDF files' 'ffmpeg: preview of sound files')
+options=('!lto')
+source=("$url/releases/download/v$pkgver/SnugZip-$pkgver-source.zip")
+# publish.sh writes the checksum of the released file here
+sha256sums=('SKIP')
+
+build() {
+  mkdir -p o
+  # without -Werror: a newer compiler than ours must not stop the build for a warning
+  make -C "SnugZip-$pkgver/CPP/7zip/Bundles/Alone2" -f ../../cmpl_gcc.mak O="$srcdir/o" CFLAGS_WARN_WALL='-Wall -Wextra'
+  cmake -S "SnugZip-$pkgver/CPP/7zip/UI/SnugZipQt" -B qt -DCMAKE_BUILD_TYPE=None -DSNUGZ="$srcdir/o/7zz"
+  cmake --build qt
+}
+
+check() {
+  ctest --test-dir qt --output-on-failure
+}
+
+package() {
+  install -Dm755 o/7zz "$pkgdir/usr/bin/snugz"
+  install -Dm755 qt/snugzip "$pkgdir/usr/bin/snugzip"
+  cd "SnugZip-$pkgver"
+  sed 's|@APP@|/usr/bin|' packaging/linux/snugzip.desktop |
+    install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/snugzip.desktop"
+  install -Dm644 assets/logo.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/snugzip.png"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD_PARTY_NOTICES.md DOC/copying.txt DOC/unRarLicense.txt
+}
