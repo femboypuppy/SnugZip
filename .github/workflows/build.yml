@@ -34,6 +34,11 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -o version tests/version_test.cpp
           ./version
+      - name: Menu of Nautilus
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends python3-nautilus
+          /usr/bin/python3 tests/nautilus_test.py
       - name: The AUR package has the same version
         run: |
           version=$(sed -n 's/^#define SNUG_VERSION "\(.*\)"/\1/p' CPP/7zip/UI/SnugZip/SnugZip.h)
@@ -94,7 +99,7 @@ jobs:
       - name: Install Qt
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends qt6-base-dev libgl1-mesa-dev
+          sudo apt-get install -qy --no-install-recommends qt6-base-dev libgl1-mesa-dev rpm
       - name: Compile and package
         run: tools/package_linux.sh
       - uses: actions/upload-artifact@v7
@@ -132,6 +137,43 @@ jobs:
           name: screenshots-linux-${{ matrix.arch }}
           path: linux*.png
           if-no-files-found: ignore
+
+  # on systems with nothing installed, so the packages must name all that they need
+  test-packages:
+    name: Package on ${{ matrix.image }}
+    needs: linux
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:stable', 'ubuntu:24.04', 'fedora:latest']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: SnugZip-linux-x64
+          path: dist/release
+      - name: Install, start and remove
+        run: |
+          if command -v apt-get; then
+            apt-get update -q
+            apt-get install -qy ./dist/release/*.deb
+            remove='apt-get remove -qy snugzip'
+          else
+            dnf install -y ./dist/release/*.rpm
+            remove='dnf remove -y snugzip'
+          fi
+          snugz a /tmp/a.7z LICENSE > /dev/null
+          snugz t /tmp/a.7z > /dev/null
+          # it is still running after 5 seconds, so it has all its libraries
+          result=0
+          QT_QPA_PLATFORM=offscreen timeout 5 snugzip /tmp/a.7z || result=$?
+          test "$result" = 124
+          test -x /usr/share/kio/servicemenus/snugzip-extract.desktop
+          $remove
+          test ! -e /usr/bin/snugzip
 
   # Arch has a much newer Qt than Ubuntu. Here the window also runs with the dark theme of KDE Plasma
   test-linux-arch:

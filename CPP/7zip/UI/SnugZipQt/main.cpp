@@ -15,6 +15,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDirIterator>
+#include <QDrag>
 #include <QEventLoop>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -49,6 +50,7 @@
 #include <QVBoxLayout>
 
 #include <cstdio>
+#include <functional>
 
 enum class Result { Ok, Failed, NeedPassword, Canceled };
 enum Column { kName, kSize, kPacked, kModified };
@@ -128,6 +130,26 @@ static bool moveTree(const QString &from, const QString &to, Conflict conflict)
 }
 
 
+// the name of a new folder for the files of an archive
+static QString folderName(const QFileInfo &archive)
+{
+  QString name = archive.completeBaseName().remove(QRegularExpression("\\.tar$"));
+  if (name.isEmpty() || name == archive.fileName())
+    name = archive.fileName() + " files";
+  return name;
+}
+
+
+// the list of files. A drag does not take its rows, but the files of the archive
+class Tree: public QTreeWidget
+{
+public:
+  std::function<void()> drag;
+private:
+  void startDrag(Qt::DropActions) override { drag(); }
+};
+
+
 static QString itemCount(int count)
 {
   return QString(count == 1 ? "%1 item" : "%1 items").arg(count);
@@ -173,11 +195,13 @@ class Window: public QMainWindow
   bool _asking = false;
   int _count = 0;       // the files and folders in the archive
   QVector<Engine::Entry> _entries;
+  QStringList _dragged;   // what is unpacked for a drag already
+  QString _dragRoot;      // and where
 
   struct Opened { QString root, path; QDateTime time; QFile::Permissions permissions; };
   QHash<QString, Opened> _opened;   // files that are open in other programs
 
-  QTreeWidget *_list;
+  Tree *_list;
   QStackedWidget *_pages;
   QSplitter *_split;
   Preview *_preview;
@@ -188,6 +212,8 @@ public:
   Window();
   bool openArchive(const QString &path);
   void create(const QStringList &files);
+  void extract();
+  bool extractHere();
   void checkForNewVersion();
 
 protected:
@@ -209,7 +235,7 @@ private:
   void activate(QTreeWidgetItem *item);
   void openFile(const QString &path);
   void saveChangedFiles();
-  void extract();
+  void dragOut();
   void add(const QStringList &files, const QString &folder);
   void remove();
   void test();
@@ -225,7 +251,9 @@ Window::Window()
   setAcceptDrops(true);
   resize(QSettings().value("size", QSize(1050, 620)).toSize());
 
-  _list = new QTreeWidget;
+  _list = new Tree;
+  _list->drag = [this] { dragOut(); };
+  _list->setDragDropMode(QAbstractItemView::DragOnly);
   _list->setHeaderLabels({ "Name", "Size", "Packed size", "Modified" });
   _list->setExpandsOnDoubleClick(false); // activate() does it, also for the Enter key
   _list->setUniformRowHeights(true);
@@ -308,6 +336,23 @@ Window::Window()
 
   QMenu *file = menuBar()->addMenu("&File");
   file->addActions({ open, make });
+  QMenu *recent = file->addMenu("Open &recent");
+  connect(recent, &QMenu::aboutToShow, this, [this, recent]
+  {
+    recent->clear();
+    const QStringList paths = QSettings().value("recent").toStringList();
+    for (const QString &path : paths)
+      if (QFileInfo::exists(path))
+        connect(recent->addAction(QString(path).replace('&', "&&")), &QAction::triggered, this,
+            [this, path] { if (!_busy) openArchive(path); });
+    if (recent->isEmpty())
+      recent->addAction("Nothing yet")->setEnabled(false);
+    else
+    {
+      recent->addSeparator();
+      connect(recent->addAction("&Clear the list"), &QAction::triggered, this, [] { QSettings().remove("recent"); });
+    }
+  });
   file->addSeparator();
   file->addAction(quit);
   menuBar()->addMenu("&Archive")->addActions({ unpack, addFiles, addFolder, del, check });
@@ -565,6 +610,14 @@ bool Window::openArchive(const QString &path)
       _dot = "./";
       readOnly = true;
     }
+  // not an archive that was inside another one: it is deleted on exit
+  if (!full.startsWith(temporaryRoot().path()))
+  {
+    QStringList recent = QSettings().value("recent").toStringList();
+    recent.removeAll(full);
+    recent.prepend(full);
+    QSettings().setValue("recent", QStringList(recent.mid(0, 10)));
+  }
   _archive = full;
   _source = source;
   _readOnly = readOnly;
@@ -596,6 +649,7 @@ void Window::fillTree()
   }
 
   QHash<QString, Item *> items;
+  _dragged.clear(); // the archive can have other files now
   _list->setSortingEnabled(false);
   _list->clear();
   for (int number = 0; number < _entries.size(); number++)
@@ -800,6 +854,48 @@ void Window::openFile(const QString &path)
 }
 
 
+// the selected items are unpacked first, and the other program copies them from the temporary folder
+void Window::dragOut()
+{
+  if (_busy)
+    return;
+  QStringList selected = selectedPaths();
+  selected.removeIf([](const QString &path) { return !Engine::isSafePath(path); });
+  if (selected.isEmpty())
+    return;
+  if (selected != _dragged)
+  {
+    if (!hasRightPassword())
+      return;
+    const QString root = temporaryFolder();
+    QStringList names = { _source };
+    for (const QString &path : std::as_const(selected))
+      names << _dot + path;
+    if (run("Unpacking", { "x", "-aoa", "-o" + root }, names, _password) != Result::Ok)
+      return;
+    _dragged = selected;
+    _dragRoot = root;
+  }
+  // shortcut: a drag can only carry files that exist, so after a long unpack or a password the user drags again
+  if (!(QGuiApplication::mouseButtons() & Qt::LeftButton))
+  {
+    statusBar()->showMessage("Unpacked. Drag the items again.");
+    return;
+  }
+  QList<QUrl> urls;
+  for (const QString &path : std::as_const(selected))
+    urls << QUrl::fromLocalFile(_dragRoot + '/' + path);
+  auto *data = new QMimeData;
+  data->setUrls(urls);
+  auto *drag = new QDrag(this);
+  drag->setMimeData(data);
+  if (const QTreeWidgetItem *item = _list->currentItem())
+    drag->setPixmap(item->icon(kName).pixmap(32, 32));
+  // only a copy: the archive does not change
+  drag->exec(Qt::CopyAction);
+}
+
+
 // asks to put files back into the archive, if another program has saved them
 void Window::saveChangedFiles()
 {
@@ -878,9 +974,7 @@ void Window::extract()
       destination->setText(path);
   });
   form->addRow("Extract to:", row);
-  QString name = info.completeBaseName().remove(QRegularExpression("\\.tar$"));
-  if (name.isEmpty() || name == info.fileName())
-    name = info.fileName() + " files";
+  const QString name = folderName(info);
   auto *subfolder = new QCheckBox(QString("Into a new folder \"%1\"").arg(name));
   subfolder->setChecked(true);
   form->addRow(subfolder);
@@ -979,6 +1073,44 @@ void Window::extract()
 }
 
 
+// into a new folder next to the archive. An archive with one file or folder needs no new folder
+bool Window::extractHere()
+{
+  if (!hasRightPassword())
+    return false;
+  const QFileInfo info(_archive);
+  QTemporaryDir stage(info.absolutePath() + "/.snugzip-XXXXXX");
+  if (!stage.isValid())
+  {
+    QMessageBox::warning(this, "SnugZip", "Cannot write into " + info.absolutePath());
+    return false;
+  }
+  if (run("Extracting " + info.fileName(), { "x", "-aoa", "-o" + stage.path() }, { _source }, _password) != Result::Ok)
+    return false;
+  const QStringList made = QDir(stage.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+  QString target = info.absolutePath();
+  if (made.size() != 1)
+  {
+    target = freeName(target + '/' + folderName(info));
+    if (!QDir().mkdir(target))
+    {
+      QMessageBox::warning(this, "SnugZip", "Cannot make the folder " + target);
+      return false;
+    }
+  }
+  for (const QString &name : made)
+  {
+    const QString to = made.size() == 1 ? freeName(target + '/' + name) : target + '/' + name;
+    if (!QDir().rename(stage.filePath(name), to))
+    {
+      QMessageBox::warning(this, "SnugZip", "Cannot write " + to);
+      return false;
+    }
+  }
+  return true;
+}
+
+
 void Window::create(const QStringList &files)
 {
   QDialog dialog(this);
@@ -1001,20 +1133,20 @@ void Window::create(const QStringList &files)
   auto *archiveRow = new QHBoxLayout;
   archiveRow->addWidget(archive);
   archiveRow->addWidget(browse);
-  form->addRow("Archive:", archiveRow);
+  form->addRow("&Archive:", archiveRow);
   auto *format = new QComboBox;
-  format->addItems({ "7z", "zip", "tar" });
-  form->addRow("Format:", format);
+  format->addItems({ "7z", "zip", "tar", "tar.gz", "tar.xz", "tar.bz2" });
+  form->addRow("&Format:", format);
   auto *level = new QComboBox;
   level->addItem("Store (no compression)", "-mx0");
   level->addItem("Fast", "-mx3");
   level->addItem("Normal", "-mx5");
   level->addItem("Maximum", "-mx9");
   level->setCurrentIndex(2);
-  form->addRow("Compression:", level);
+  form->addRow("&Compression:", level);
   auto *password = new QLineEdit;
   password->setEchoMode(QLineEdit::Password);
-  form->addRow("Password:", password);
+  form->addRow("&Password:", password);
   auto *show = new QCheckBox("Show password");
   auto *hideNames = new QCheckBox("Also hide the file names");
   form->addRow(show);
@@ -1033,7 +1165,9 @@ void Window::create(const QStringList &files)
       archive->setText(first.absolutePath() + '/' + (base.isEmpty() ? "archive" : base) + '.' + format->currentText());
     }
     hideNames->setEnabled(format->currentText() == "7z" && !password->text().isEmpty());
-    password->setEnabled(format->currentText() != "tar");
+    const QString type = format->currentText();
+    password->setEnabled(!type.startsWith("tar"));
+    level->setEnabled(type != "tar");
     buttons->button(QDialogButtonBox::Ok)->setEnabled(items->count() && !archive->text().isEmpty());
   };
   connect(addFiles, &QPushButton::clicked, &dialog, [&] { items->addItems(QFileDialog::getOpenFileNames(&dialog, "Add files")); update(); });
@@ -1057,7 +1191,7 @@ void Window::create(const QStringList &files)
   connect(format, &QComboBox::currentTextChanged, &dialog, [&](const QString &type)
   {
     QString path = archive->text();
-    path.replace(QRegularExpression("\\.(7z|zip|tar)$"), '.' + type);
+    path.replace(QRegularExpression("\\.(7z|zip|tar(\\.(gz|xz|bz2))?)$"), '.' + type);
     const bool typed = archive->isModified();
     archive->setText(path);
     archive->setModified(typed);
@@ -1084,9 +1218,11 @@ void Window::create(const QStringList &files)
       return;
   }
   const QString type = format->currentText();
-  const QString secret = type == "tar" ? QString() : password->text();
-  QStringList command = { "a", "-t" + type };
-  if (type != "tar")
+  const QString secret = type.startsWith("tar") ? QString() : password->text();
+  // "tar.gz" is a tar file that is compressed in a second step
+  const QString packer = type == "tar.gz" ? "gzip" : type == "tar.xz" ? "xz" : type == "tar.bz2" ? "bzip2" : QString();
+  QStringList command = { "a", "-t" + (packer.isEmpty() ? type : "tar") };
+  if (!type.startsWith("tar"))
     command << level->currentData().toString();
   if (!secret.isEmpty() && type == "7z" && hideNames->isChecked())
     command << "-mhe=on";
@@ -1094,8 +1230,30 @@ void Window::create(const QStringList &files)
     command << "-mem=AES256";
   // the new archive is made next to the old one, which stays until the new one is complete
   const QString part = freeName(path + ".part");
-  names[0] = part;
-  if (run("Creating " + QFileInfo(path).fileName(), command, names, secret) != Result::Ok)
+  const QString title = "Creating " + QFileInfo(path).fileName();
+  Result result = Result::Failed;
+  if (packer.isEmpty())
+  {
+    names[0] = part;
+    result = run(title, command, names, secret);
+  }
+  else
+  {
+    // next to the archive: /tmp is often in memory, and too small for this
+    // shortcut: if the archive goes into a folder that is being packed, this empty folder is packed too
+    QTemporaryDir stage(QFileInfo(path).absolutePath() + "/.snugzip-XXXXXX");
+    QString inner = QFileInfo(path).completeBaseName();
+    if (!inner.endsWith(".tar"))
+      inner += ".tar";
+    names[0] = stage.filePath(inner);
+    if (stage.isValid())
+      result = run(title, command, names);
+    else
+      QMessageBox::warning(this, "SnugZip", "Cannot write " + path);
+    if (result == Result::Ok)
+      result = run("Compressing " + inner, { "a", "-t" + packer, level->currentData().toString() }, { part, names[0] });
+  }
+  if (result != Result::Ok)
   {
     QFile::remove(part);
     return;
@@ -1214,10 +1372,30 @@ int main(int argc, char **argv)
   app.setWindowIcon(QIcon::fromTheme("snugzip", QIcon(app.applicationDirPath() + "/snugzip.png")));
 
   const QStringList args = app.arguments().mid(1);
+  // the entries in the menu of the file manager use these three
+  const QString mode = args.value(0);
+  if (mode == "--extract-here")
+  {
+    app.setQuitOnLastWindowClosed(false); // there is no window, only questions
+    bool ok = true;
+    for (const QString &archive : args.mid(1))
+    {
+      Window window;
+      ok = window.openArchive(archive) && window.extractHere() && ok;
+    }
+    return ok ? 0 : 1;
+  }
   auto *window = new Window;
   window->show();
   window->checkForNewVersion();
-  if (args.size() == 1 && !QFileInfo(args[0]).isDir())
+  if (mode == "--extract")
+  {
+    if (window->openArchive(args.value(1)))
+      window->extract();
+  }
+  else if (mode == "--add")
+    window->create(args.mid(1));
+  else if (args.size() == 1 && !QFileInfo(args[0]).isDir())
     window->openArchive(args[0]);
   else if (!args.isEmpty())
     window->create(args);

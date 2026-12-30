@@ -31,8 +31,64 @@ cp "$root/LICENSE" License.txt
 cp "$root/THIRD_PARTY_NOTICES.md" ThirdPartyNotices.txt
 cp "$root/DOC/copying.txt" LGPL-2.1.txt
 cp "$root/DOC/unRarLicense.txt" .
-cp "$root/packaging/linux/snugzip.desktop" .
+cp "$root/packaging/linux/snugzip.desktop" "$root"/packaging/linux/dolphin-*.desktop "$root/packaging/linux/snugzip-nautilus.py" .
 cp "$root/assets/logo.png" snugzip.png
 cd ..
 tar --owner=0 --group=0 -czf "$root/dist/release/$name.tar.gz" "$name"
-ls -l "$root/dist/release/$name.tar.gz"
+
+# the packages for Debian, Ubuntu and Fedora, if their tools are installed
+sh "$root/packaging/linux/system.sh" "$dist/system" "$dist/$name/snugz" "$dist/$name/snugzip"
+if command -v dpkg-deb > /dev/null; then
+  cp -R "$dist/system" "$dist/deb"
+  mkdir "$dist/deb/DEBIAN"
+  cat > "$dist/deb/DEBIAN/control" <<END
+Package: snugzip
+Version: $version
+Architecture: $(dpkg --print-architecture)
+Maintainer: femboypuppy <femboypuppy@users.noreply.github.com>
+Depends: libc6 (>= 2.35), libqt6widgets6 (>= 6.2), libqt6network6 (>= 6.2)
+Recommends: poppler-utils, qt6-wayland
+Suggests: ffmpeg, python3-nautilus
+Section: utils
+Priority: optional
+Homepage: https://github.com/femboypuppy/SnugZip
+Description: File archiver with the compression of 7-Zip and a Qt 6 window
+ An unofficial fork of 7-Zip.
+END
+  dpkg-deb --root-owner-group --build "$dist/deb" "$root/dist/release/$name.deb" > /dev/null
+fi
+if command -v rpmbuild > /dev/null; then
+  cat > "$dist/snugzip.spec" <<END
+Name: snugzip
+Version: $version
+Release: 1
+Summary: File archiver with the compression of 7-Zip and a Qt 6 window
+License: LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-UnRAR
+URL: https://github.com/femboypuppy/SnugZip
+Recommends: poppler-utils
+Suggests: ffmpeg nautilus-python
+# the files are built and stripped already
+%global debug_package %{nil}
+%global __os_install_post %{nil}
+%global _build_id_links none
+
+%description
+An unofficial fork of 7-Zip.
+
+%install
+cp -a "$dist/system/." %{buildroot}
+
+%files
+/usr/bin/snugz
+/usr/bin/snugzip
+/usr/share/applications/snugzip.desktop
+/usr/share/kio/servicemenus/snugzip-extract.desktop
+/usr/share/kio/servicemenus/snugzip-compress.desktop
+/usr/share/nautilus-python/extensions/snugzip.py
+/usr/share/icons/hicolor/256x256/apps/snugzip.png
+/usr/share/licenses/snugzip
+END
+  rpmbuild -bb --define "_topdir $dist/rpm" "$dist/snugzip.spec" > "$dist/rpm.log" 2>&1 || { tail -30 "$dist/rpm.log"; exit 1; }
+  cp "$dist"/rpm/RPMS/*/*.rpm "$root/dist/release/$name.rpm"
+fi
+ls -l "$root/dist/release/$name".*

@@ -35,7 +35,7 @@ The files go to `dist\release`.
 ## Linux
 
 You need `make`, `g++`, `cmake` and the development files of Qt 6 (`qt6-base` on Arch, `qt6-base-dev` on Debian and Ubuntu).
-This makes the package with the command line program and the window for your computer in `dist/release`:
+This makes the packages with the command line program and the window for your computer in `dist/release` (the `.deb` and `.rpm` need `dpkg-deb` and `rpmbuild`):
 
 ```bash
 tools/package_linux.sh

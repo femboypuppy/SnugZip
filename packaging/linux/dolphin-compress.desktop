@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/all;
+Actions=addToArchive;
+X-KDE-Submenu=SnugZip
+X-KDE-Priority=TopLevel
+Icon=snugzip
+
+[Desktop Action addToArchive]
+Name=Add to archive…
+Icon=archive-insert
+Exec="@APP@/snugzip" --add %F

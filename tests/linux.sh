@@ -55,6 +55,15 @@ if [ -n "${SNUGZIP_TEST_PLASMA:-}" ]; then
   { cat /usr/share/color-schemes/BreezeDark.colors; printf '\n[Icons]\nTheme=breeze-dark\n'; } > "$HOME/.config/kdeglobals"
 fi
 
+# the right-click menus of Dolphin and Nautilus
+data="$HOME/.local/share"
+for name in extract compress; do
+  menu="$data/kio/servicemenus/snugzip-$name.desktop"
+  [ -x "$menu" ] && grep -q "^Exec=\"$data/snugzip/snugzip\" --" "$menu" || fail "no menu of Dolphin: $name"
+done
+grep -q "^PROGRAM = '$data/snugzip/snugzip'$" "$data/nautilus-python/extensions/snugzip.py" || fail 'no menu of Nautilus'
+echo 'ok the menus of the file managers are installed'
+
 # it stands for GitHub, which forwards "releases/latest" to the newest version
 cat > "$tmp/server.py" <<'END'
 import http.server, sys
@@ -243,6 +252,71 @@ press Return
 until_true "$z" t "$tmp/src/sub.7z" || fail 'no new archive'
 [ "$("$z" l -ba "$tmp/src/sub.7z" | grep -c 'text é')" = 1 ] || fail 'the new archive has not the files'
 echo 'ok a new archive'
+stop
+
+# "Extract here" of the menu: a folder for several items, none for one item, and nothing is replaced
+mkdir -p "$tmp/here/in/sub"
+echo one > "$tmp/here/in/a.txt"
+echo two > "$tmp/here/in/sub/b.txt"
+(cd "$tmp/here/in" && "$z" a -bso0 -bsp0 ../several.7z . && "$z" a -bso0 -bsp0 -ttar ../single.tar sub && "$z" a -bso0 -bsp0 -tgzip ../single.tar.gz ../single.tar)
+rm -r "$tmp/here/in"
+"$HOME/.local/bin/snugzip" --extract-here "$tmp/here/several.7z" "$tmp/here/single.tar.gz"
+"$HOME/.local/bin/snugzip" --extract-here "$tmp/here/several.7z"
+made=$(cd "$tmp/here" && find . -type f ! -name '*.7z' ! -name '*.tar' ! -name '*.gz' | LC_ALL=C sort | tr '\n' ' ')
+[ "$made" = './several (1)/a.txt ./several (1)/sub/b.txt ./several/a.txt ./several/sub/b.txt ./sub/b.txt ' ] || fail "extract here: $made"
+[ -z "$(find "$tmp/here" -name '.snugzip-*')" ] || fail 'a temporary folder is left'
+echo 'ok extract here'
+
+# "Add to archive" of the menu, and a tar.gz. Alt+F is "Format", and the box finds the typed text
+start --add "$tmp/src/sub"
+focus '^New archive$'
+press alt+f
+xdotool type tar.gz; sleep 1
+press Return
+focus 'sub.tar.gz - SnugZip$'
+"$z" e -so -bsp0 "$tmp/src/sub.tar.gz" | "$z" l -si -ttar -ba | grep -q 'text é' || fail 'the tar.gz has not the files'
+[ -z "$(find "$tmp/src" -name '.snugzip-*' -o -name '*.part')" ] || fail 'a temporary file is left'
+echo 'ok a new tar.gz'
+stop
+
+# the last archive is the first one in "Open recent"
+start
+focus '^SnugZip$'
+press alt+f
+press r
+press Return
+focus 'sub.tar.gz - SnugZip$'
+echo 'ok recent archives'
+stop
+
+# a file is dragged into another window, which opens it
+mkdir "$tmp/drag"
+(cd "$tmp/drag" && "$z" a -bso0 -bsp0 inner.7z ../src/sub && "$z" a -bso0 -bsp0 outer.7z inner.7z && rm inner.7z)
+printf 'sidebar=false\n' > "$tmp/drag/settings"
+sed -i "1i [General]" "$tmp/drag/settings"
+cat "$tmp/drag/settings" >> "$HOME/.config/SnugZip/SnugZip.conf"
+start "$tmp/drag/outer.7z"
+focus 'outer.7z - SnugZip$'
+source=$window
+xdotool windowsize "$source" 600 500 windowmove "$source" 0 0; sleep 1
+# the row of the file is where the picture changes when it is selected
+import -window "$source" "$tmp/before.png"
+press ctrl+a
+import -window "$source" "$tmp/after.png"
+row=$(convert "$tmp/before.png" "$tmp/after.png" -compose difference -composite -threshold 0 -format '%@' info:)
+IFS='x+' read -r width height left top <<< "$row"
+x=$((left + 60)) y=$((top + height / 2))
+"$HOME/.local/bin/snugzip" > "$tmp/log2" 2>&1 & other=$!; pids+=($other)
+focus '^SnugZip$'
+xdotool windowsize "$window" 500 500 windowmove "$window" 700 100; sleep 1
+xdotool windowactivate --sync "$source"; sleep 1
+xdotool mousemove --window "$source" "$x" "$y" mousedown 1; sleep .5
+for step in 1 2 3 4; do xdotool mousemove $((200 + step * 180)) 350; sleep .5; done
+xdotool mousemove 950 350; sleep 1
+xdotool mouseup 1
+focus 'inner.7z - SnugZip$'
+echo 'ok a file is dragged out of the window'
+kill "$other"; wait "$other" 2>/dev/null || true
 stop
 
 start "$tmp/enc.7z"

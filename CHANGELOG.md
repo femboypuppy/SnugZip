@@ -2,6 +2,17 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
+## [1.4.0]
+
+This version changes only Linux. The Windows program is the same as 1.3.0.
+
+### Added
+- Linux: a right-click menu in Dolphin and Nautilus with "Extract here", "Extract to…" and "Add to archive…".
+- Linux: packages for Debian and Ubuntu (`.deb`) and Fedora (`.rpm`).
+- Linux: the window makes `.tar.gz`, `.tar.xz` and `.tar.bz2`.
+- Linux: files can be dragged out of the window.
+- Linux: File > Open recent.
+
 ## [1.3.0]
 
 ### Added
