@@ -8,6 +8,9 @@ bin="$HOME/.local/bin"
 remove() {
   rm -rf "$app"
   rm -f "$data/applications/snugzip.desktop" "$data/icons/hicolor/256x256/apps/snugzip.png"
+  rm -f "$data/kio/servicemenus/snugzip-extract.desktop" "$data/kio/servicemenus/snugzip-compress.desktop"
+  # Python can leave a compiled copy next to it
+  rm -f "$data/nautilus-python/extensions/snugzip.py" "$data/nautilus-python/extensions/__pycache__"/snugzip.*
   for name in snugzip snugz; do
     if [ "$(readlink "$bin/$name")" = "$app/$name" ]; then rm "$bin/$name"; fi
   done
@@ -38,6 +41,13 @@ ln -s "$app/snugzip" "$bin/snugzip"
 mkdir -p "$data/applications" "$data/icons/hicolor/256x256/apps"
 cp snugzip.png "$data/icons/hicolor/256x256/apps"
 sed "s|@APP@|$app|" snugzip.desktop > "$data/applications/snugzip.desktop"
+# the right-click menus of Dolphin and Nautilus
+mkdir -p "$data/kio/servicemenus" "$data/nautilus-python/extensions"
+for name in extract compress; do
+  sed "s|@APP@|$app|" "dolphin-$name.desktop" > "$data/kio/servicemenus/snugzip-$name.desktop"
+  chmod +x "$data/kio/servicemenus/snugzip-$name.desktop" # KDE does not run it without this
+done
+sed "s|@APP@|$app|" snugzip-nautilus.py > "$data/nautilus-python/extensions/snugzip.py"
 update-desktop-database "$data/applications" 2>/dev/null || true
 if ldd "$app/snugzip" 2>&1 | grep -q 'not found'; then
   echo 'The SnugZip window needs Qt 6. Install "qt6-base" (Arch) or "libqt6widgets6" and "libqt6network6" (Debian, Ubuntu).'

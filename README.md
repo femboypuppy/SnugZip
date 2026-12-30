@@ -28,14 +28,19 @@ For Linux:
 
 | File | For |
 |---|---|
-| `SnugZip-…-linux-x64.tar.gz` | Most computers |
-| `SnugZip-…-linux-arm64.tar.gz` | ARM64, for example Raspberry Pi |
+| `SnugZip-…-linux-x64.deb` | Debian, Ubuntu, Mint and others with `apt` |
+| `SnugZip-…-linux-x64.rpm` | Fedora and others with `dnf` |
+| `SnugZip-…-linux-x64.tar.gz` | All others, also Arch. It installs for your user, without root |
+
+Each one also comes as `arm64`, for example for a Raspberry Pi.
 
 The Windows files have no commercial signature, so SmartScreen can show a warning. Compare them with `SHA256SUMS.txt`. See [SECURITY.md](SECURITY.md).
 
 ## Linux
 
-Unpack the file, and run `./install.sh` in its folder. It installs SnugZip for your user, without root. `./install.sh --uninstall` removes it.
+- `.deb`: `sudo apt install ./SnugZip-…-linux-x64.deb`. `sudo apt remove snugzip` removes it.
+- `.rpm`: `sudo dnf install ./SnugZip-…-linux-x64.rpm`. `sudo dnf remove snugzip` removes it.
+- `.tar.gz`: unpack it, and run `./install.sh` in its folder. `./install.sh --uninstall` removes it. Use only one of these three ways.
 
 - `snugz` is the command line program. It has the same commands as `7z`.
 - `snugzip`, or SnugZip in the application menu, opens the window. It needs Qt 6: `qt6-base` (Arch) or `libqt6widgets6` and `libqt6network6` (Debian, Ubuntu). KDE Plasma has it already.
@@ -44,14 +49,14 @@ Both are native Linux programs and need glibc 2.35 or later (Ubuntu 22.04, Debia
 
 The window is made for Linux, so it is not the same as the Windows one. It follows the theme of your desktop. It opens, extracts, makes and tests archives, adds and deletes files, and asks for passwords. Right-click the title "Size" or "Packed size" to choose units.
 The files are shown as a tree. The sidebar (F9) previews the selected picture, PDF, text or sound file. PDF needs `poppler` (Arch) or `poppler-utils` (Debian, Ubuntu), and sound needs `ffmpeg` or PipeWire. Most desktops have them already.
+You can drag files out of the window into a folder, and File > Open recent has the last archives. It makes 7z, ZIP, TAR, TAR.GZ, TAR.XZ and TAR.BZ2.
+In Dolphin (KDE) and Nautilus (GNOME), the right-click menu has SnugZip: "Extract here", "Extract to…" and "Add to archive…". Nautilus needs `python-nautilus` (Arch), `nautilus-python` (Fedora) or `python3-nautilus` (Debian, Ubuntu), and a new login after you install.
 A file that you open from an archive goes to your Linux program. After you save it there, go back to SnugZip (before you close it), and it asks to put the new version into the archive.
 
 Not in the Linux window yet:
 
 - The benchmark, two panels, translations and most settings. The command line has the benchmark: `snugz b`.
-- Making `.tar.gz` and other compressed tar files. You can open and extract them.
 - Changing a compressed tar file.
-- Items in the context menu of the file manager. Use "Open with".
 
 ## What is different from 7-Zip on Windows
 
