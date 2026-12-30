@@ -8,7 +8,8 @@ id=femboypuppy.SnugZip
 url=https://github.com/femboypuppy/SnugZip
 out="$3/manifests/f/femboypuppy/SnugZip/$version"
 mkdir -p "$out"
-hash() { sha256sum "$1" | cut -c1-64 | tr a-f A-F; }
+# from stdin, because with a Windows path sha256sum writes a "\" before the checksum
+hash() { sha256sum < "$1" | cut -c1-64 | tr a-f A-F; }
 
 # usage: manifest <type> <file name>    and the other lines on stdin
 manifest() {

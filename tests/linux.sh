@@ -15,7 +15,7 @@ trap finish EXIT
 fail() { echo "FAILED: $*" >&2; exit 1; }
 
 export HOME="$tmp/home" LANG=C.UTF-8
-unset XDG_DATA_HOME
+unset XDG_DATA_HOME XDG_CONFIG_HOME
 mkdir -p "$HOME" "$tmp/package" "$tmp/src/sub"
 tar -xzf "$package" -C "$tmp/package"
 "$tmp"/package/*/install.sh

@@ -8,6 +8,12 @@ the same formats, compression, encryption and speed.
 > SnugZip is an **unofficial, independent fork**. The author of 7-Zip, Igor Pavlov, doesn't make or support it.
 > The original source is at <https://github.com/ip7z/7zip>.
 
+| Windows, light | Windows, dark |
+|---|---|
+| ![The window on Windows, light](docs/screenshots/windows-light.png) | ![The window on Windows, dark](docs/screenshots/windows-dark.png) |
+| **Linux, light** | **Linux, dark** |
+| ![The window on Linux, light, with the preview of a picture](docs/screenshots/linux-light.png) | ![The window on Linux, dark, with the preview of a picture](docs/screenshots/linux-dark.png) |
+
 ## Download
 
 Get it from [Releases](https://github.com/femboypuppy/SnugZip/releases), for Windows 10 and 11:
