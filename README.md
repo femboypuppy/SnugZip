@@ -32,7 +32,7 @@ The Windows files have no commercial signature, so SmartScreen can show a warnin
 Unpack the file, and run `./install.sh` in its folder. It installs SnugZip for your user, without root. `./install.sh --uninstall` removes it.
 
 - `snugz` is the command line program. It has the same commands as `7z`.
-- `snugzip`, or SnugZip in the application menu, opens the window. It needs Qt 6: `qt6-base` (Arch) or `libqt6widgets6` (Debian, Ubuntu). KDE Plasma has it already.
+- `snugzip`, or SnugZip in the application menu, opens the window. It needs Qt 6: `qt6-base` (Arch) or `libqt6widgets6` and `libqt6network6` (Debian, Ubuntu). KDE Plasma has it already.
 
 Both are native Linux programs and need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36). Wine is not needed.
 
@@ -58,6 +58,10 @@ Not in the Linux window yet:
 - **Works next to 7-Zip**: own folder, settings, file types and context menu. It changes nothing of an installed 7-Zip.
 
 Everything else is as you know it: keyboard shortcuts, two panels, benchmark, all compression options, translations and the `7z` command line.
+
+## New versions
+
+SnugZip asks GitHub at most once a day if there is a newer version, and tells you. It downloads and installs nothing, and sends nothing about you or your files. Turn it off on Windows in Options > Appearance, on Linux in the Help menu.
 
 ## Formats
 

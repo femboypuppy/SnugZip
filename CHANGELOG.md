@@ -2,6 +2,11 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
+## [1.3.0]
+
+### Added
+- SnugZip tells you when there is a newer version, on Windows and Linux. It asks GitHub once a day and installs nothing. You can turn it off: on Windows in Options > Appearance, on Linux in the Help menu.
+
 ## [1.2.0]
 
 ### Changed

@@ -9,7 +9,8 @@ LIBS = $(LIBS) ceshell.lib Commctrl.lib
 LIBS = $(LIBS) comctl32.lib htmlhelp.lib comdlg32.lib Mpr.lib Gdi32.lib
 CFLAGS = $(CFLAGS) -DZ7_DEVICE_FILE
 LFLAGS = $(LFLAGS) /DELAYLOAD:mpr.dll
-LIBS = $(LIBS) delayimp.lib shlwapi.lib
+LFLAGS = $(LFLAGS) /DELAYLOAD:winhttp.dll
+LIBS = $(LIBS) delayimp.lib shlwapi.lib winhttp.lib
 !ENDIF
 
 SNUG_OBJS = \
@@ -20,6 +21,7 @@ SNUG_OBJS = \
   $O\SizeUnits.obj \
   $O\SnugSettings.obj \
   $O\Theme.obj \
+  $O\UpdateCheck.obj \
 
 FM_OBJS = \
   $O\App.obj \

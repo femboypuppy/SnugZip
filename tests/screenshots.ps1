@@ -115,6 +115,8 @@ function Start-App($Exe, $Arguments) {
 
 $key = 'HKCU:\Software\SnugZip\FM'
 New-Item -Force $key | Out-Null
+# no question about a newer version in the pictures, for example when this is an older branch
+Set-ItemProperty $key UpdateSeen 0xFFFFFF -Type DWord
 foreach ($theme in 'light', 'dark') {
   # Windows can open another window in the middle, for example on a new machine. Then the pictures are made again
   for ($attempt = 1; ; $attempt++) {

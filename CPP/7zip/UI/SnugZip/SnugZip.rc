@@ -63,6 +63,7 @@ BEGIN
   COMBOBOX IDC_SNUG_PACKSIZE, comboX, 58, 150, 120, MY_COMBO
   LTEXT    "1 KB is 1024 bytes. Sorting, the status bar and Properties always use the exact number of bytes.",
            IDT_SNUG_SIZE_NOTE, m, 80, xc, 24
+  CONTROL  "Tell me about &new versions (asks GitHub once a day)", IDC_SNUG_UPDATES, MY_CHECKBOX, m, 112, xc, 10
 END
 
 STRINGTABLE

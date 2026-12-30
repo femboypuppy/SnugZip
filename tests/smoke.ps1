@@ -74,4 +74,10 @@ $p = Start-Process -PassThru -Wait "$Dir\SnugZipG.exe" "a `"$tmp\gui.7z`" `"$tmp
 if ($p.ExitCode) { throw "SnugZipG: $($p.ExitCode)" }
 Run 't', "$tmp\gui.7z" | Out-Null
 'ok SnugZipG'
+# the notice about new versions reads the latest release: 66048 is 1.2.0
+if (Test-Path "$Dir\SnugZip.exe") {
+  $p = Start-Process -PassThru -Wait "$Dir\SnugZip.exe" '--latest-version'
+  if ($p.ExitCode -lt 66048) { throw "latest version: $($p.ExitCode)" }
+  "ok latest version $($p.ExitCode)"
+}
 Remove-Item -Recurse -Force $tmp
