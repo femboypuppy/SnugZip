@@ -158,6 +158,8 @@ jobs:
           name: screenshots-linux-arch
           path: linux-arch*.png
           if-no-files-found: ignore
+      - name: TEMPORARY pictures for README.md
+        run: tools/tmp_shots.sh dist/release/*.tar.gz
       - name: The AUR package builds, installs and starts
         run: |
           pacman -S --noconfirm --needed base-devel cmake
@@ -210,6 +212,13 @@ jobs:
           # the setup page of Windows 11 covers the screen of the ARM64 runner
           Stop-Process -Name WWAHost -Force -ErrorAction Ignore
           tests\screenshots.ps1 -Dir portable -Out screenshots
+      - name: TEMPORARY pictures for README.md
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          foreach ($n in 'light-1-main', 'dark-1-main') {
+            "PICTURE windows-$n.png $([Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\screenshots\$n.png")))"
+          }
       - name: Files of the winget package
         if: matrix.arch == 'x64'
         shell: pwsh
