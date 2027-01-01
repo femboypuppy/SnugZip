@@ -42,11 +42,15 @@
 
 #ifdef SNUGZIP
 // the list and the address box have no label, so a screen reader gets their names here
+// no library of the build has these two GUIDs
+static const GUID k_AccPropServices = { 0xB5F8350B, 0x0548, 0x48B1, { 0xA6, 0xEE, 0x88, 0xBD, 0x00, 0xB4, 0xA5, 0xE7 } };
+static const GUID k_AccName = { 0x608D3DF8, 0x8128, 0x4AA7, { 0xA4, 0x28, 0xF5, 0x5E, 0x49, 0x26, 0x72, 0x91 } };
+
 static void SetAccessibleName(HWND window, const wchar_t *name)
 {
   CMyComPtr<IAccPropServices> services;
-  if (::CoCreateInstance(CLSID_AccPropServices, NULL, CLSCTX_INPROC_SERVER, IID_IAccPropServices, (void **)&services) == S_OK)
-    services->SetHwndPropStr(window, (DWORD)OBJID_CLIENT, CHILDID_SELF, PROPID_ACC_NAME, name);
+  if (::CoCreateInstance(k_AccPropServices, NULL, CLSCTX_INPROC_SERVER, IID_IAccPropServices, (void **)&services) == S_OK)
+    services->SetHwndPropStr(window, (DWORD)OBJID_CLIENT, CHILDID_SELF, k_AccName, name);
 }
 #endif
 
