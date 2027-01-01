@@ -289,6 +289,45 @@ focus 'sub.tar.gz - SnugZip$'
 echo 'ok recent archives'
 stop
 
+# the search hides the other files, also from the selection: Ctrl+A and Ctrl+E take only what is found
+mkdir -p "$tmp/find/in/deep"
+echo a > "$tmp/find/in/other.txt"
+echo b > "$tmp/find/in/deep/needle.txt"
+(cd "$tmp/find/in" && "$z" a -bso0 -bsp0 ../find.7z .)
+start "$tmp/find/find.7z"
+focus 'find.7z - SnugZip$'
+press ctrl+f
+xdotool type needle; sleep 1
+press Return # back to the list
+press ctrl+a
+press ctrl+e
+focus '^Extract$'
+press Return
+until_true test -f "$tmp/find/find/deep/needle.txt" || fail 'the found file is not extracted'
+sleep 1
+[ ! -e "$tmp/find/find/other.txt" ] || fail 'a hidden file was selected'
+echo 'ok search'
+stop
+
+# the next new archive has the format of the last one
+echo x > "$tmp/find/again.txt"
+start --add "$tmp/find/again.txt"
+focus '^New archive$'
+press Return
+until_true "$z" t "$tmp/find/again.tar.gz" || fail 'the last format is not remembered'
+echo 'ok the last format is remembered'
+stop
+
+# a black background
+printf '[colors]\nblack=true\n' >> "$HOME/.config/SnugZip/SnugZip.conf"
+start "$tmp/find/find.7z"
+focus 'find.7z - SnugZip$'
+black=$(pixels '#000000')
+[ "$black" -gt 200000 ] || fail "the background is not black: $black pixels"
+echo "ok black background: $black pixels"
+stop
+sed -i 's/^black=true$/black=false/' "$HOME/.config/SnugZip/SnugZip.conf"
+
 # a file is dragged into another window, which opens it
 mkdir "$tmp/drag"
 (cd "$tmp/drag" && "$z" a -bso0 -bsp0 inner.7z ../src/sub && "$z" a -bso0 -bsp0 outer.7z inner.7z && rm inner.7z)

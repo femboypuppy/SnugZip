@@ -1,10 +1,12 @@
 // main.cpp : the window of SnugZip for Linux. All work on archives is done by snugz (Engine.h)
-// shortcut: the texts are only in English, use the translations of Qt when somebody asks for them
+// shortcut: only the words that 7-Zip has translations for (Lang.h) follow the language, the other texts are English
 
 #include "Engine.h"
+#include "Lang.h"
 #include "Preview.h"
 #include "../SnugZip/Version.h"
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -23,6 +25,7 @@
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLibraryInfo>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
@@ -37,6 +40,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
+#include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -46,6 +50,7 @@
 #include <QToolBar>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
+#include <QTranslator>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -56,6 +61,8 @@ enum class Result { Ok, Failed, NeedPassword, Canceled };
 enum Column { kName, kSize, kPacked, kModified };
 enum Unit { kAuto, kBytes, kKB, kMB, kGB };
 enum Conflict { kReplace, kSkip, kKeepBoth };
+
+using Lang::text;
 
 static const int kValueRole = Qt::UserRole;       // what a column is sorted by
 static const int kDirRole = Qt::UserRole + 1;
@@ -207,6 +214,8 @@ class Window: public QMainWindow
   Preview *_preview;
   QTimer _previewLater;
   QList<QAction *> _needArchive, _needWrite;
+  QLineEdit *_search;
+  QSet<QString> _openBeforeSearch;
 
 public:
   Window();
@@ -241,6 +250,8 @@ private:
   void test();
   void sizeMenu(const QPoint &point);
   void updateActions();
+  void search(const QString &text);
+  void colorMenu(QMenu *view);
   void showNewVersion(unsigned version);
 };
 
@@ -254,7 +265,7 @@ Window::Window()
   _list = new Tree;
   _list->drag = [this] { dragOut(); };
   _list->setDragDropMode(QAbstractItemView::DragOnly);
-  _list->setHeaderLabels({ "Name", "Size", "Packed size", "Modified" });
+  _list->setHeaderLabels({ text("Name"), text("Size"), text("Packed size"), text("Modified") });
   _list->setExpandsOnDoubleClick(false); // activate() does it, also for the Enter key
   _list->setUniformRowHeights(true);
   _list->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -293,15 +304,15 @@ Window::Window()
   _pages->addWidget(_split);
   setCentralWidget(_pages);
 
-  const auto action = [this](const QString &text, const char *icon, QStyle::StandardPixmap fallback,
+  const auto action = [this](const QString &label, const char *icon, QStyle::StandardPixmap fallback,
       const QKeySequence &key, auto slot)
   {
-    auto *a = new QAction(QIcon::fromTheme(icon, style()->standardIcon(fallback)), text, this);
+    auto *a = new QAction(QIcon::fromTheme(icon, style()->standardIcon(fallback)), label, this);
     a->setShortcut(key);
     connect(a, &QAction::triggered, this, [this, slot] { if (!_busy) slot(); });
     return a;
   };
-  QAction *open = action("&Open", "document-open", QStyle::SP_DialogOpenButton, QKeySequence::Open, [this]
+  QAction *open = action(text("&Open"), "document-open", QStyle::SP_DialogOpenButton, QKeySequence::Open, [this]
   {
     const QString path = QFileDialog::getOpenFileName(this, "Open an archive", QString(),
         "Archives (*.7z *.zip *.rar *.tar *.gz *.tgz *.bz2 *.xz *.zst *.iso *.cab *.001);;All files (*)");
@@ -309,8 +320,8 @@ Window::Window()
       openArchive(path);
   });
   QAction *make = action("&New", "document-new", QStyle::SP_FileIcon, QKeySequence::New, [this] { create({}); });
-  QAction *unpack = action("&Extract", "archive-extract", QStyle::SP_ArrowDown, QKeySequence("Ctrl+E"), [this] { extract(); });
-  QAction *addFiles = action("&Add files", "archive-insert", QStyle::SP_FileDialogNewFolder, QKeySequence("Ctrl+I"), [this]
+  QAction *unpack = action(text("&Extract", "Extract"), "archive-extract", QStyle::SP_ArrowDown, QKeySequence("Ctrl+E"), [this] { extract(); });
+  QAction *addFiles = action(text("&Add files", "Add"), "archive-insert", QStyle::SP_FileDialogNewFolder, QKeySequence("Ctrl+I"), [this]
   {
     const QString folder = folderOf(currentSelection());
     add(QFileDialog::getOpenFileNames(this, folder.isEmpty() ? "Add files" : "Add files to " + folder), folder);
@@ -322,11 +333,11 @@ Window::Window()
     if (!path.isEmpty())
       add({ path }, folder);
   });
-  QAction *check = action("&Test", "dialog-ok-apply", QStyle::SP_DialogApplyButton, QKeySequence("Ctrl+T"), [this] { test(); });
-  QAction *del = action("&Delete", "edit-delete", QStyle::SP_TrashIcon, QKeySequence::Delete, [this] { remove(); });
-  QAction *quit = action("&Quit", "application-exit", QStyle::SP_DialogCloseButton, QKeySequence::Quit, []
+  QAction *check = action(text("&Test", "Test"), "dialog-ok-apply", QStyle::SP_DialogApplyButton, QKeySequence("Ctrl+T"), [this] { test(); });
+  QAction *del = action(text("&Delete"), "edit-delete", QStyle::SP_TrashIcon, QKeySequence::Delete, [this] { remove(); });
+  QAction *quit = action(text("&Quit", "E&xit"), "application-exit", QStyle::SP_DialogCloseButton, QKeySequence::Quit, []
       { qApp->closeAllWindows(); });
-  QAction *about = action("&About SnugZip", "help-about", QStyle::SP_MessageBoxInformation, QKeySequence(), [this]
+  QAction *about = action(text("&About SnugZip", "&About SnugZip..."), "help-about", QStyle::SP_MessageBoxInformation, QKeySequence(), [this]
   {
     QMessageBox::about(this, "About SnugZip", "<h3>SnugZip " SNUG_VERSION "</h3>"
         "<p>A community fork of 7-Zip. It is not the official 7-Zip.</p>"
@@ -334,7 +345,7 @@ Window::Window()
         "<p><a href='https://github.com/femboypuppy/SnugZip'>github.com/femboypuppy/SnugZip</a></p>");
   });
 
-  QMenu *file = menuBar()->addMenu("&File");
+  QMenu *file = menuBar()->addMenu(text("&File"));
   file->addActions({ open, make });
   QMenu *recent = file->addMenu("Open &recent");
   connect(recent, &QMenu::aboutToShow, this, [this, recent]
@@ -356,7 +367,8 @@ Window::Window()
   file->addSeparator();
   file->addAction(quit);
   menuBar()->addMenu("&Archive")->addActions({ unpack, addFiles, addFolder, del, check });
-  QAction *sidebar = menuBar()->addMenu("&View")->addAction("&Sidebar with preview");
+  QMenu *view = menuBar()->addMenu(text("&View"));
+  QAction *sidebar = view->addAction("&Sidebar with preview");
   sidebar->setShortcut(Qt::Key_F9);
   sidebar->setCheckable(true);
   sidebar->setChecked(QSettings().value("sidebar", true).toBool());
@@ -367,7 +379,8 @@ Window::Window()
     _preview->setVisible(on);
     updatePreview();
   });
-  QMenu *help = menuBar()->addMenu("&Help");
+  colorMenu(view);
+  QMenu *help = menuBar()->addMenu(text("&Help"));
   QAction *updates = help->addAction("Tell me about &new versions");
   updates->setCheckable(true);
   updates->setChecked(QSettings().value("updates/check", true).toBool());
@@ -381,6 +394,21 @@ Window::Window()
   bar->addActions({ open, make });
   bar->addSeparator();
   bar->addActions({ unpack, addFiles, del, check });
+  auto *space = new QWidget;
+  space->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+  bar->addWidget(space);
+  _search = new QLineEdit;
+  _search->setPlaceholderText("Search in the archive (Ctrl+F)");
+  _search->setAccessibleName("Search in the archive");
+  _search->setClearButtonEnabled(true);
+  _search->setMaximumWidth(260);
+  bar->addWidget(_search);
+  connect(_search, &QLineEdit::textChanged, this, [this](const QString &words) { search(words); });
+  connect(_search, &QLineEdit::returnPressed, this, [this] { _list->setFocus(); });
+  auto *find = new QShortcut(QKeySequence::Find, this);
+  connect(find, &QShortcut::activated, this, [this] { _search->setFocus(); _search->selectAll(); });
+  auto *leave = new QShortcut(Qt::Key_Escape, _search, nullptr, nullptr, Qt::WidgetShortcut);
+  connect(leave, &QShortcut::activated, this, [this] { _search->clear(); _list->setFocus(); });
 
   _needArchive = { unpack, check };
   _needWrite = { addFiles, addFolder, del };
@@ -400,6 +428,99 @@ void Window::updateActions()
   for (QAction *a : _needWrite)
     a->setEnabled(open && !_readOnly);
   _pages->setCurrentIndex(open ? 1 : 0);
+  _search->setEnabled(open);
+}
+
+
+// shows the items with these words in their name, and the folders that they are in
+static int filterTree(QTreeWidgetItem *item, const QString &words, bool inside)
+{
+  const bool match = !words.isEmpty() && item->text(kName).contains(words, Qt::CaseInsensitive);
+  int found = match ? 1 : 0;
+  for (int i = 0; i < item->childCount(); i++)
+    found += filterTree(item->child(i), words, inside || match);
+  const bool shown = words.isEmpty() || inside || found;
+  item->setHidden(!shown);
+  // a hidden item must not be deleted or extracted with the selection
+  if (!shown)
+    item->setSelected(false);
+  if (!words.isEmpty() && found > (match ? 1 : 0))
+    item->setExpanded(true);
+  return found;
+}
+
+
+void Window::search(const QString &words)
+{
+  int found = 0;
+  for (int i = 0; i < _list->topLevelItemCount(); i++)
+    found += filterTree(_list->topLevelItem(i), words, false);
+  statusBar()->showMessage(words.isEmpty() ? itemCount(_count) : QString("%1 found").arg(found));
+}
+
+
+static const struct { const char *name; QRgb color; } kAccents[] =
+{
+  { "Blue", 0x2d7dd2 }, { "Green", 0x2e8b57 }, { "Orange", 0xd9730d },
+  { "Purple", 0x8250df }, { "Red", 0xd1344b }, { "Pink", 0xc73e8a }
+};
+
+// the colors of the system, changed by the two settings
+static void applyColors()
+{
+  static const QPalette system = QApplication::palette();
+  QPalette p = system;
+  const QSettings settings;
+  if (settings.value("colors/black", false).toBool())
+  {
+    const QColor black(0, 0, 0), near(0x14, 0x14, 0x14), light(0xe8, 0xe8, 0xe8), dim(0x77, 0x77, 0x77);
+    for (const auto role : { QPalette::Window, QPalette::Base })
+      p.setColor(role, black);
+    for (const auto role : { QPalette::AlternateBase, QPalette::Button, QPalette::ToolTipBase })
+      p.setColor(role, near);
+    for (const auto role : { QPalette::WindowText, QPalette::Text, QPalette::ButtonText, QPalette::ToolTipText, QPalette::BrightText })
+    {
+      p.setColor(role, light);
+      p.setColor(QPalette::Disabled, role, dim);
+    }
+    p.setColor(QPalette::Light, QColor(0x33, 0x33, 0x33));
+    p.setColor(QPalette::Mid, QColor(0x22, 0x22, 0x22));
+    p.setColor(QPalette::Dark, black);
+    p.setColor(QPalette::PlaceholderText, dim);
+    p.setColor(QPalette::Link, QColor(0x6c, 0xb4, 0xff));
+  }
+  const int accent = settings.value("colors/accent", 0).toInt(); // 0: the color of the system
+  if (accent > 0 && accent <= int(std::size(kAccents)))
+  {
+    p.setColor(QPalette::Highlight, QColor(kAccents[accent - 1].color));
+    p.setColor(QPalette::HighlightedText, Qt::white);
+  }
+  QApplication::setPalette(p);
+  // on black, a field has no visible edge: it is a bit lighter
+  if (settings.value("colors/black", false).toBool())
+    p.setColor(QPalette::Base, QColor(0x24, 0x24, 0x24));
+  QApplication::setPalette(p, "QLineEdit");
+  QApplication::setPalette(p, "QListWidget");
+}
+
+
+void Window::colorMenu(QMenu *view)
+{
+  QMenu *menu = view->addMenu("&Accent color");
+  auto *group = new QActionGroup(menu);
+  for (int i = 0; i <= int(std::size(kAccents)); i++)
+  {
+    QAction *a = menu->addAction(i ? kAccents[i - 1].name : "Color of the system");
+    a->setCheckable(true);
+    group->addAction(a);
+    connect(a, &QAction::triggered, this, [i] { QSettings().setValue("colors/accent", i); applyColors(); });
+  }
+  connect(menu, &QMenu::aboutToShow, this, [group]
+      { group->actions().value(QSettings().value("colors/accent", 0).toInt(), group->actions()[0])->setChecked(true); });
+  QAction *black = view->addAction("Pure &black background");
+  black->setCheckable(true);
+  black->setChecked(QSettings().value("colors/black", false).toBool());
+  connect(black, &QAction::toggled, this, [](bool on) { QSettings().setValue("colors/black", on); applyColors(); });
 }
 
 
@@ -458,7 +579,7 @@ Result Window::run(const QString &title, const QStringList &command, const QStri
   QProcess process;
   QByteArray out, errors;
   bool canceled = false;
-  QProgressDialog progress(title, "Cancel", 0, 0, this);
+  QProgressDialog progress(title, text("Cancel"), 0, 0, this);
   progress.setWindowModality(Qt::WindowModal);
   progress.setMinimumWidth(360);
   progress.setAutoClose(false);
@@ -530,8 +651,8 @@ template <class F> Result Window::withPassword(F f)
     if (result != Result::NeedPassword)
       return result;
     bool ok = false;
-    const QString password = QInputDialog::getText(this, "Password",
-        _password.isEmpty() ? "This archive needs a password:" : "Wrong password. Try again:",
+    const QString password = QInputDialog::getText(this, text("Password"),
+        _password.isEmpty() ? text("This archive needs a password:", "Enter password:") : "Wrong password. Try again:",
         QLineEdit::Password, QString(), &ok);
     if (!ok || password.isEmpty())
     {
@@ -628,6 +749,7 @@ bool Window::openArchive(const QString &path)
   setWindowTitle(QFileInfo(full).fileName() + " - SnugZip");
   _preview->clear();
   _list->clear(); // nothing stays open from the old archive
+  _search->clear();
   fillTree();
   _list->setFocus();
   return true;
@@ -718,6 +840,8 @@ void Window::fillTree()
     _list->setCurrentItem(_list->topLevelItem(0), kName, QItemSelectionModel::NoUpdate);
   _count = items.size();
   statusBar()->showMessage(itemCount(_count));
+  if (!_search->text().isEmpty())
+    search(_search->text());
   updateActions();
   _previewLater.start();
 }
@@ -957,13 +1081,16 @@ void Window::extract()
   QStringList selected = selectedPaths();
   const QFileInfo info(_archive);
   QDialog dialog(this);
-  dialog.setWindowTitle("Extract");
+  dialog.setWindowTitle(text("Extract"));
   dialog.setMinimumWidth(480);
   auto *form = new QFormLayout(&dialog);
   // not the temporary folder, which is deleted on exit
   const bool temporary = info.absolutePath().startsWith(temporaryRoot().path());
-  auto *destination = new QLineEdit(temporary ? QDir::homePath() : info.absolutePath());
-  auto *browse = new QPushButton("Browse…");
+  const QString usual = temporary ? QDir::homePath() : info.absolutePath();
+  // a folder that the user chose last time instead of the usual one
+  const QString last = QSettings().value("extract/folder").toString();
+  auto *destination = new QLineEdit(QFileInfo(last).isDir() ? last : usual);
+  auto *browse = new QPushButton(text("Browse…", "Browse"));
   auto *row = new QHBoxLayout;
   row->addWidget(destination);
   row->addWidget(browse);
@@ -973,10 +1100,10 @@ void Window::extract()
     if (!path.isEmpty())
       destination->setText(path);
   });
-  form->addRow("Extract to:", row);
+  form->addRow(text("Extract to:", "E&xtract to:"), row);
   const QString name = folderName(info);
   auto *subfolder = new QCheckBox(QString("Into a new folder \"%1\"").arg(name));
-  subfolder->setChecked(true);
+  subfolder->setChecked(QSettings().value("extract/subfolder", true).toBool());
   form->addRow(subfolder);
   QCheckBox *only = nullptr;
   if (!selected.isEmpty())
@@ -986,7 +1113,7 @@ void Window::extract()
     form->addRow(only);
   }
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-  buttons->button(QDialogButtonBox::Ok)->setText("Extract");
+  buttons->button(QDialogButtonBox::Ok)->setText(text("Extract"));
   connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   form->addRow(buttons);
@@ -994,6 +1121,11 @@ void Window::extract()
     return;
   if (!only || !only->isChecked())
     selected.clear();
+  QSettings().setValue("extract/subfolder", subfolder->isChecked());
+  if (QDir::cleanPath(destination->text()) != usual)
+    QSettings().setValue("extract/folder", QDir::cleanPath(destination->text()));
+  else
+    QSettings().remove("extract/folder");
 
   const QString target = QDir(destination->text()).absoluteFilePath(subfolder->isChecked() ? name : ".");
   if (!hasRightPassword())
@@ -1114,13 +1246,13 @@ bool Window::extractHere()
 void Window::create(const QStringList &files)
 {
   QDialog dialog(this);
-  dialog.setWindowTitle("New archive");
+  dialog.setWindowTitle(text("New archive", "Add to archive"));
   dialog.setMinimumWidth(520);
   auto *form = new QFormLayout(&dialog);
 
   auto *items = new QListWidget;
   items->addItems(files);
-  auto *addFiles = new QPushButton("Add files…");
+  auto *addFiles = new QPushButton(text("Add files…", "Add"));
   auto *addFolder = new QPushButton("Add folder…");
   auto *row = new QHBoxLayout;
   row->addWidget(addFiles);
@@ -1129,30 +1261,48 @@ void Window::create(const QStringList &files)
   form->addRow(items);
   form->addRow(row);
   auto *archive = new QLineEdit;
-  auto *browse = new QPushButton("Browse…");
+  auto *browse = new QPushButton(text("Browse…", "Browse"));
   auto *archiveRow = new QHBoxLayout;
   archiveRow->addWidget(archive);
   archiveRow->addWidget(browse);
-  form->addRow("&Archive:", archiveRow);
+  // a row with two widgets needs its own label, or the "&" is shown
+  auto *archiveLabel = new QLabel(text("&Archive:"));
+  archiveLabel->setBuddy(archive);
+  form->addRow(archiveLabel, archiveRow);
   auto *format = new QComboBox;
   format->addItems({ "7z", "zip", "tar", "tar.gz", "tar.xz", "tar.bz2" });
-  form->addRow("&Format:", format);
-  auto *level = new QComboBox;
-  level->addItem("Store (no compression)", "-mx0");
-  level->addItem("Fast", "-mx3");
-  level->addItem("Normal", "-mx5");
-  level->addItem("Maximum", "-mx9");
-  level->setCurrentIndex(2);
-  form->addRow("&Compression:", level);
+  form->addRow(text("&Format:", "Archive &format:"), format);
   auto *password = new QLineEdit;
   password->setEchoMode(QLineEdit::Password);
-  form->addRow("&Password:", password);
-  auto *show = new QCheckBox("Show password");
-  auto *hideNames = new QCheckBox("Also hide the file names");
+  form->addRow(text("&Password:", "Password"), password);
+  auto *show = new QCheckBox(text("Show password", "&Show password"));
   form->addRow(show);
-  form->addRow(hideNames);
+  // what most people do not need to change is behind a button
+  auto *more = new QPushButton("&More options");
+  more->setCheckable(true);
+  more->setAutoDefault(false);
+  form->addRow(more);
+  auto *expert = new QWidget;
+  auto *expertForm = new QFormLayout(expert);
+  expertForm->setContentsMargins(0, 0, 0, 0);
+  auto *level = new QComboBox;
+  level->addItem(text("Store (no compression)", "Store"), "-mx0");
+  level->addItem(text("Fast"), "-mx3");
+  level->addItem(text("Normal"), "-mx5");
+  level->addItem(text("Maximum"), "-mx9");
+  level->setCurrentIndex(std::clamp(QSettings().value("new/level", 2).toInt(), 0, 3));
+  expertForm->addRow(text("&Compression:", "Compression &level:"), level);
+  auto *hideNames = new QCheckBox(text("Also hide the file names", "Encrypt file &names"));
+  hideNames->setChecked(QSettings().value("new/hideNames", false).toBool());
+  expertForm->addRow(hideNames);
+  form->addRow(expert);
+  expert->hide();
+  connect(more, &QPushButton::toggled, &dialog, [&](bool on) { expert->setVisible(on); dialog.adjustSize(); });
+  format->setCurrentText(QSettings().value("new/format", "7z").toString());
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
   buttons->button(QDialogButtonBox::Ok)->setText("Create");
+  const QString lastFolder = QSettings().value("new/folder").toString();
+  QString usual;  // the folder of the first item
   form->addRow(buttons);
 
   const auto update = [&]
@@ -1162,7 +1312,9 @@ void Window::create(const QStringList &files)
     {
       const QFileInfo first(items->item(0)->text());
       const QString base = items->count() == 1 ? (first.isDir() ? first.fileName() : first.completeBaseName()) : first.dir().dirName();
-      archive->setText(first.absolutePath() + '/' + (base.isEmpty() ? "archive" : base) + '.' + format->currentText());
+      usual = first.absolutePath();
+      const QString folder = QFileInfo(lastFolder).isDir() ? lastFolder : usual;
+      archive->setText(folder + '/' + (base.isEmpty() ? "archive" : base) + '.' + format->currentText());
     }
     hideNames->setEnabled(format->currentText() == "7z" && !password->text().isEmpty());
     const QString type = format->currentText();
@@ -1218,6 +1370,15 @@ void Window::create(const QStringList &files)
       return;
   }
   const QString type = format->currentText();
+  QSettings settings;
+  settings.setValue("new/format", type);
+  settings.setValue("new/level", level->currentIndex());
+  settings.setValue("new/hideNames", hideNames->isChecked());
+  const QString folder = QFileInfo(path).absolutePath();
+  if (folder != usual)
+    settings.setValue("new/folder", folder);
+  else
+    settings.remove("new/folder");
   const QString secret = type.startsWith("tar") ? QString() : password->text();
   // "tar.gz" is a tar file that is compressed in a second step
   const QString packer = type == "tar.gz" ? "gzip" : type == "tar.xz" ? "xz" : type == "tar.bz2" ? "bzip2" : QString();
@@ -1370,6 +1531,15 @@ int main(int argc, char **argv)
   app.setOrganizationName("SnugZip");
   app.setDesktopFileName("snugzip");
   app.setWindowIcon(QIcon::fromTheme("snugzip", QIcon(app.applicationDirPath() + "/snugzip.png")));
+  // next to the program in the .tar.gz, in "share" in the packages
+  QString words = app.applicationDirPath() + "/Lang";
+  if (!QFileInfo(words).isDir())
+    words = app.applicationDirPath() + "/../share/snugzip/Lang";
+  Lang::load(words, QLocale::system().uiLanguages());
+  QTranslator qtWords; // the buttons and the file dialogs of Qt
+  if (qtWords.load(QLocale(), "qtbase", "_", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+    app.installTranslator(&qtWords);
+  applyColors();
 
   const QStringList args = app.arguments().mid(1);
   // the entries in the menu of the file manager use these three
