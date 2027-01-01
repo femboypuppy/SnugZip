@@ -1,6 +1,7 @@
 // Test of CPP/7zip/UI/SnugZipQt/Engine.cpp with a real snugz. usage: SNUGZ=path/to/snugz ./engine_test
 
 #include "Engine.h"
+#include "Lang.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -108,6 +109,16 @@ int main(int argc, char **argv)
   CHECK(Engine::isSafePath("a/b c"));
   for (const QString bad : { "", "/etc/passwd", "..", "a/../../b", "a//b", "./a" })
     CHECK(!Engine::isSafePath(bad));
+
+  // the words of 7-Zip. A text that it does not have stays in English
+  Lang::load(qEnvironmentVariable("LANG_FILES"), { "de-AT" });
+  CHECK(Lang::text("&Open") == QString::fromUtf8("Ö&ffnen"));
+  CHECK(Lang::text("Packed size") == QString::fromUtf8("Gepackte Größe"));
+  CHECK(Lang::text("Add") == QString::fromUtf8("Hinzufügen"));
+  CHECK(Lang::text("Format:", "Archive &format:").endsWith(':') && !Lang::text("Format:", "Archive &format:").contains('&'));
+  CHECK(Lang::text("Open &recent") == "Open &recent");
+  Lang::load(qEnvironmentVariable("LANG_FILES"), { "en-US" });
+  CHECK(Lang::text("&Open") == "&Open");
 
   puts("ok engine");
   return 0;

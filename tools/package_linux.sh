@@ -33,6 +33,8 @@ cp "$root/DOC/copying.txt" LGPL-2.1.txt
 cp "$root/DOC/unRarLicense.txt" .
 cp "$root/packaging/linux/snugzip.desktop" "$root"/packaging/linux/dolphin-*.desktop "$root/packaging/linux/snugzip-nautilus.py" .
 cp "$root/assets/logo.png" snugzip.png
+# the translations of 7-Zip
+cp -R "$root/packaging/Lang" .
 cd ..
 tar --owner=0 --group=0 -czf "$root/dist/release/$name.tar.gz" "$name"
 
@@ -87,6 +89,7 @@ cp -a "$dist/system/." %{buildroot}
 /usr/share/nautilus-python/extensions/snugzip.py
 /usr/share/icons/hicolor/256x256/apps/snugzip.png
 /usr/share/licenses/snugzip
+/usr/share/snugzip
 END
   rpmbuild -bb --define "_topdir $dist/rpm" "$dist/snugzip.spec" > "$dist/rpm.log" 2>&1 || { tail -30 "$dist/rpm.log"; exit 1; }
   cp "$dist"/rpm/RPMS/*/*.rpm "$root/dist/release/$name.rpm"

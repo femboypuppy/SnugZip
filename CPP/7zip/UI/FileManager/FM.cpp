@@ -34,6 +34,7 @@
 #include "resource.h"
 
 #include "../SnugZip/AppRegistration.h"
+#include "../SnugZip/PreviewPane.h"
 #include "../SnugZip/Theme.h"
 #include "../SnugZip/UpdateCheck.h"
 
@@ -1138,6 +1139,12 @@ void CApp::MoveSubWindows()
   }
   
   int ySize = MyMax((int)(rect.bottom - headerSize), 0);
+
+  #ifdef SNUGZIP
+  const int previewSize = NSnug::PreviewWidth(xSize);
+  xSize -= previewSize;
+  NSnug::MovePreview(hWnd, xSize, headerSize, previewSize, ySize);
+  #endif
   
   if (NumPanels > 1)
   {

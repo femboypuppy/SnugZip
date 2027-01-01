@@ -335,6 +335,13 @@ public:
   bool _flatMode;
   bool _flatModeForArc;
   bool _flatModeForDisk;
+  #ifdef SNUGZIP
+  UString _search;          // only names with this text are shown
+  UString _searchFolder;    // the search ends in another folder
+  bool _flatBeforeSearch;
+  void SearchArchive();
+  void UpdatePreview();
+  #endif
   bool _selectionIsDefined;
   // bool _showNtfsStrems_Mode;
   // bool _showNtfsStrems_ModeForDisk;

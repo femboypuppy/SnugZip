@@ -78,7 +78,23 @@ static const CPalette g_DarkPalette =
   RGB(0x33, 0x33, 0x33), RGB(0x2A, 0x2A, 0x2A), RGB(0x60, 0xCD, 0xFF), RGB(0x6E, 0x2F, 0x2F)
 };
 
+static const CPalette g_BlackPalette =
+{
+  RGB(0x00, 0x00, 0x00), RGB(0x00, 0x00, 0x00), RGB(0x16, 0x16, 0x16),
+  RGB(0xF0, 0xF0, 0xF0), RGB(0xA6, 0xA6, 0xA6), RGB(0x33, 0x33, 0x33),
+  RGB(0x22, 0x22, 0x22), RGB(0x2C, 0x2C, 0x2C), RGB(0x60, 0xCD, 0xFF), RGB(0x6E, 0x2F, 0x2F)
+};
+
+// blue, green, orange, purple, red, pink
+static const COLORREF kAccents[kNumAccents] =
+{
+  RGB(0x2D, 0x7D, 0xD2), RGB(0x2E, 0x8B, 0x57), RGB(0xD9, 0x73, 0x0D),
+  RGB(0x82, 0x50, 0xDF), RGB(0xD1, 0x34, 0x4B), RGB(0xC7, 0x3E, 0x8A)
+};
+
 static bool g_WasInit = false;
+static unsigned g_Theme = 0;
+static unsigned g_Accent = 0; // 0: none chosen
 static bool g_Dark = false;
 static bool g_HighContrast = false;
 static CPalette g_Palette = g_LightPalette;
@@ -206,12 +222,17 @@ static bool LoadColors()
     LoadApi();
 
   const bool highContrast = IsHighContrast();
-  const unsigned theme = CSnugSettings::ReadTheme();
+  CSnugSettings settings;
+  settings.Load();
+  const unsigned theme = settings.Theme;
   const bool dark = g_Api.DarkSupported && !highContrast
-      && (theme == kTheme_Dark || (theme == kTheme_System && IsSystemDark()));
+      && (theme == kTheme_Dark || theme == kTheme_Black || (theme == kTheme_System && IsSystemDark()));
 
-  if (g_WasInit && dark == g_Dark && !highContrast && !g_HighContrast)
+  if (g_WasInit && dark == g_Dark && !highContrast && !g_HighContrast
+      && theme == g_Theme && settings.Accent == g_Accent)
     return false;
+  g_Theme = theme;
+  g_Accent = settings.Accent;
   g_WasInit = true;
   g_Dark = dark;
   g_HighContrast = highContrast;
@@ -226,7 +247,11 @@ static bool LoadColors()
     p.Accent = p.Marked = ::GetSysColor(COLOR_HIGHLIGHT);
   }
   else
-    g_Palette = dark ? g_DarkPalette : g_LightPalette;
+  {
+    g_Palette = !dark ? g_LightPalette : theme == kTheme_Black ? g_BlackPalette : g_DarkPalette;
+    if (g_Accent != 0)
+      g_Palette.Accent = kAccents[g_Accent - 1];
+  }
 
   ReplaceBrush(g_ChromeBrush, g_Palette.Chrome);
   ReplaceBrush(g_FieldBrush, g_Palette.Field);
@@ -253,6 +278,7 @@ static void Init()
 }
 
 bool IsDark() { Init(); return g_Dark; }
+bool HasAccent() { Init(); return g_Accent != 0 && !g_HighContrast; }
 const CPalette &Palette() { Init(); return g_Palette; }
 
 int Scale(int size96)
@@ -738,7 +764,9 @@ static void ThemeControl(HWND hwnd)
     // there is no dark class for it. Without a theme it uses these colors
     if (g_Api.SetWindowTheme)
       g_Api.SetWindowTheme(hwnd, g_Dark ? L" " : NULL, g_Dark ? L" " : NULL);
-    ::SendMessageW(hwnd, PBM_SETBARCOLOR, 0, (LPARAM)(g_Dark ? g_Palette.Accent : CLR_DEFAULT));
+    ::SendMessageW(hwnd, PBM_SETBARCOLOR, 0, (LPARAM)(g_Dark || g_Accent != 0 ? g_Palette.Accent : CLR_DEFAULT));
+    if (g_Accent != 0 && !g_Dark && g_Api.SetWindowTheme)
+      g_Api.SetWindowTheme(hwnd, L" ", L" "); // a themed bar has its own color
     ::SendMessageW(hwnd, PBM_SETBKCOLOR, 0, (LPARAM)(g_Dark ? g_Palette.Field : CLR_DEFAULT));
   }
   else if (IsClass(hwnd, L"ToolbarWindow32"))

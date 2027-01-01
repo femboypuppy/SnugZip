@@ -81,7 +81,7 @@ for _ in $(seq 50); do [ -s "$tmp/port" ] && break; sleep .1; done
 export SNUGZIP_UPDATE_URL="http://127.0.0.1:$(cat "$tmp/port")/" no_proxy=127.0.0.1
 
 Xvfb -displayfd 3 -screen 0 1280x900x24 3> "$tmp/display" 2>/dev/null & pids+=($!)
-for _ in $(seq 50); do [ -s "$tmp/display" ] && break; sleep .1; done
+for _ in $(seq 300); do [ -s "$tmp/display" ] && break; sleep .1; done  # a busy runner takes more than 5 seconds
 DISPLAY=":$(cat "$tmp/display")"; export DISPLAY
 openbox > /dev/null 2>&1 & pids+=($!)
 sleep 1
@@ -288,6 +288,45 @@ press Return
 focus 'sub.tar.gz - SnugZip$'
 echo 'ok recent archives'
 stop
+
+# the search hides the other files, also from the selection: Ctrl+A and Ctrl+E take only what is found
+mkdir -p "$tmp/find/in/deep"
+echo a > "$tmp/find/in/other.txt"
+echo b > "$tmp/find/in/deep/needle.txt"
+(cd "$tmp/find/in" && "$z" a -bso0 -bsp0 ../find.7z .)
+start "$tmp/find/find.7z"
+focus 'find.7z - SnugZip$'
+press ctrl+f
+xdotool type needle; sleep 1
+press Return # back to the list
+press ctrl+a
+press ctrl+e
+focus '^Extract$'
+press Return
+until_true test -f "$tmp/find/find/deep/needle.txt" || fail 'the found file is not extracted'
+sleep 1
+[ ! -e "$tmp/find/find/other.txt" ] || fail 'a hidden file was selected'
+echo 'ok search'
+stop
+
+# the next new archive has the format of the last one
+echo x > "$tmp/find/again.txt"
+start --add "$tmp/find/again.txt"
+focus '^New archive$'
+press Return
+until_true "$z" t "$tmp/find/again.tar.gz" || fail 'the last format is not remembered'
+echo 'ok the last format is remembered'
+stop
+
+# a black background
+printf '[colors]\nblack=true\n' >> "$HOME/.config/SnugZip/SnugZip.conf"
+start "$tmp/find/find.7z"
+focus 'find.7z - SnugZip$'
+black=$(pixels '#000000')
+[ "$black" -gt 200000 ] || fail "the background is not black: $black pixels"
+echo "ok black background: $black pixels"
+stop
+sed -i 's/^black=true$/black=false/' "$HOME/.config/SnugZip/SnugZip.conf"
 
 # a file is dragged into another window, which opens it
 mkdir "$tmp/drag"

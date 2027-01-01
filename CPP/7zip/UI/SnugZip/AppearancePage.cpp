@@ -36,7 +36,14 @@ bool CAppearancePage::OnInit()
   _theme.AddString(LangString(IDS_SNUG_THEME_SYSTEM));
   _theme.AddString(LangString(IDS_SNUG_THEME_LIGHT));
   _theme.AddString(LangString(IDS_SNUG_THEME_DARK));
+  _theme.AddString(LangString(IDS_SNUG_THEME_BLACK));
   _theme.SetCurSel(st.Theme);
+
+  _accent.Attach(GetItem(IDC_SNUG_ACCENT));
+  static const wchar_t * const kColors[1 + kNumAccents] = { L"Default", L"Blue", L"Green", L"Orange", L"Purple", L"Red", L"Pink" };
+  for (unsigned i = 0; i <= kNumAccents; i++)
+    _accent.AddString(kColors[i]);
+  _accent.SetCurSel(st.Accent);
 
   AddUnits(_size, st.SizeUnit);
   AddUnits(_packSize, st.PackSizeUnit);
@@ -60,6 +67,7 @@ LONG CAppearancePage::OnApply()
   st.Theme = (unsigned)_theme.GetCurSel();
   st.SizeUnit = (unsigned)_size.GetCurSel();
   st.PackSizeUnit = (unsigned)_packSize.GetCurSel();
+  st.Accent = (unsigned)_accent.GetCurSel();
   st.Updates = IsButtonCheckedBool(IDC_SNUG_UPDATES) ? 1 : 0;
   st.Save();
   UpdateTheme();
