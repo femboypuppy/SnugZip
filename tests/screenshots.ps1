@@ -99,13 +99,13 @@ function Save($Name, $Hwnd) {
 }
 function Send($Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }
 
-function Set-Front($p) {
-  [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+function Set-Front($p, $Hwnd = $p.MainWindowHandle) {
+  [Shot]::SetForegroundWindow($Hwnd) | Out-Null
   Start-Sleep -Milliseconds 500
   # Esc closes the Start and Search panels, and after a key Windows lets this script change the front window
   for ($i = 0; $i -lt 10 -and (Get-FrontProcessId) -ne $p.Id; $i++) {
     Send '{ESC}'
-    [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+    [Shot]::SetForegroundWindow($Hwnd) | Out-Null
     Start-Sleep -Milliseconds 500
   }
 }
@@ -189,6 +189,7 @@ $namesFailed = @()
 function Check-Names($Title, $Hwnd) {
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\control-names.ps1" -Hwnd ([long]$Hwnd) -Title $Title | Out-Host
   if ($LASTEXITCODE) { $script:namesFailed += $Title }
+  Set-Front $p $Hwnd # on the ARM64 runner, a terminal can come to the front meanwhile
 }
 function Count-Pixels($Path, $Test) {
   $b = New-Object System.Drawing.Bitmap $Path
@@ -222,7 +223,6 @@ $purple = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -eq 0x82 -and
 if ($purple -lt 5) { throw 'the selected row has no mark in the chosen color' }
 Check-Names 'main window' $h
 Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
-Set-Front $p # a window of the runner can come to the front while the names are read
 Send '^f'
 Send 'todo'
 Send '{ENTER}'
