@@ -171,8 +171,6 @@ struct CTempFileInfo
 };
 
 
-void SnugTrace(const char *s); // TEMP
-
 struct CFolderLink: public CTempFileInfo
 {
   bool IsVirtual; // == true (if archive was open via IInStream):
