@@ -1,4 +1,5 @@
 // PanelSelect.cpp
+// Modified for SnugZip, 2027-01-01. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -165,6 +166,27 @@ void CPanel::SelectSpec(bool selectMode)
        _selectedStatusVector[i] = selectMode;
   UpdateSelection();
 }
+
+#ifdef SNUGZIP
+// shows the files of the archive with this text in the name, also those in folders
+void CPanel::SearchArchive()
+{
+  if (!IsArcFolder())
+    return;
+  CComboDialog dlg;
+  dlg.Title = "Search in Archive";
+  dlg.Static = "Part of the name (empty: show everything):";
+  dlg.Value = _search;
+  if (dlg.Create(GetParent()) != IDOK)
+    return;
+  if (_search.IsEmpty())
+    _flatBeforeSearch = _flatMode;
+  _search = dlg.Value;
+  _searchFolder = _currentFolderPrefix;
+  _flatMode = !_search.IsEmpty() || _flatBeforeSearch;
+  RefreshListCtrl_SaveFocused();
+}
+#endif
 
 void CPanel::SelectByType(bool selectMode)
 {

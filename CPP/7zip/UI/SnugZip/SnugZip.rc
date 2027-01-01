@@ -36,6 +36,8 @@ EXSTYLE WS_EX_CONTROLPARENT
 CAPTION "Options"
 FONT 9, "Segoe UI"
 BEGIN
+  // screen readers name the list after the text before it
+  LTEXT         "Pages", -1, 0, 0, 1, 1, NOT WS_VISIBLE
   LISTBOX       IDC_SNUG_NAV, m, m, navX, (sheetYS - m - m - m - bys),
                 LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_TABSTOP | NOT WS_BORDER
   LTEXT         "", IDT_SNUG_TITLE, pageX + m, m, pageXS - m, titleY, SS_NOPREFIX | SS_CENTERIMAGE
@@ -57,10 +59,12 @@ CAPTION "Appearance"
 BEGIN
   LTEXT    "&Theme:", IDT_SNUG_THEME, m, 10, comboX - m - m, 8
   COMBOBOX IDC_SNUG_THEME, comboX, 8, 150, 80, MY_COMBO
-  LTEXT    "Show ""&Size"" in:", IDT_SNUG_SIZE, m, 40, comboX - m - m, 8
-  COMBOBOX IDC_SNUG_SIZE, comboX, 38, 150, 120, MY_COMBO
-  LTEXT    "Show ""&Packed Size"" in:", IDT_SNUG_PACKSIZE, m, 60, comboX - m - m, 8
-  COMBOBOX IDC_SNUG_PACKSIZE, comboX, 58, 150, 120, MY_COMBO
+  LTEXT    "&Accent color:", IDT_SNUG_ACCENT, m, 28, comboX - m - m, 8
+  COMBOBOX IDC_SNUG_ACCENT, comboX, 26, 150, 100, MY_COMBO
+  LTEXT    "Show ""&Size"" in:", IDT_SNUG_SIZE, m, 46, comboX - m - m, 8
+  COMBOBOX IDC_SNUG_SIZE, comboX, 44, 150, 120, MY_COMBO
+  LTEXT    "Show ""&Packed Size"" in:", IDT_SNUG_PACKSIZE, m, 64, comboX - m - m, 8
+  COMBOBOX IDC_SNUG_PACKSIZE, comboX, 62, 150, 120, MY_COMBO
   LTEXT    "1 KB is 1024 bytes. Sorting, the status bar and Properties always use the exact number of bytes.",
            IDT_SNUG_SIZE_NOTE, m, 80, xc, 24
   CONTROL  "Tell me about &new versions (asks GitHub once a day)", IDC_SNUG_UPDATES, MY_CHECKBOX, m, 112, xc, 10
@@ -71,6 +75,7 @@ BEGIN
   IDS_SNUG_THEME_SYSTEM  "Use Windows setting"
   IDS_SNUG_THEME_LIGHT   "Light"
   IDS_SNUG_THEME_DARK    "Dark"
+  IDS_SNUG_THEME_BLACK   "Black"
   IDS_SNUG_UNIT_BYTES    "Bytes"
   IDS_SNUG_UNIT_AUTO     "Automatic (KB, MB, GB)"
   IDS_SNUG_OPENS_WITH    "Opens with"

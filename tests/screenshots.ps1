@@ -86,7 +86,7 @@ function Save($Name, $Hwnd) {
   '{0}: {1:P0} light at y={2}' -f $Name, $light, $top | Out-Host
   # proves that the picture shows the window, and that the measurement works
   if ($Name -like 'light*' -and $light -lt 0.8) { throw "$Name is not light" }
-  if ($Name -like 'dark*') {
+  if ($Name -like 'dark*' -or $Name -like 'black*') {
     if ($light -gt 0.35) {
       $script:lightParts += $Name
       for ($y = [Math]::Max($top - 16, 0); $y -lt $top + 24; $y += 3) {
@@ -165,5 +165,90 @@ foreach ($theme in 'light', 'dark') {
     }
   }
 }
+# The black theme with a chosen color, the preview pane, the search and the simple "Add to archive" window
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Dlg {
+  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
+  public static IntPtr FindList(IntPtr h) {
+    IntPtr list = FindWindowExW(h, IntPtr.Zero, "SysListView32", null);
+    for (IntPtr c = IntPtr.Zero; list == IntPtr.Zero && (c = FindWindowExW(h, c, null, null)) != IntPtr.Zero;)
+      list = FindList(c);
+    return list;
+  }
+}
+'@
+# every control that takes the keyboard needs a name, or a screen reader cannot say what it is
+function Check-Names($Title, $Hwnd) {
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($Hwnd)
+  $condition = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty), $true
+  $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  $unnamed = @()
+  foreach ($e in $found) {
+    $c = $e.Current
+    if ($c.IsOffscreen) { continue }
+    "  ${Title}: $($c.ControlType.ProgrammaticName) '$($c.Name)' $($c.ClassName)" | Out-Host
+    if (-not $c.Name) { $unnamed += "$($c.ControlType.ProgrammaticName) $($c.ClassName) $($c.AutomationId)" }
+  }
+  if (-not $found.Count) { throw "$Title has no control for the keyboard" }
+  if ($unnamed) { throw "$Title has controls without a name: $($unnamed -join ', ')" }
+}
+function Count-Pixels($Path, $Test) {
+  $b = New-Object System.Drawing.Bitmap $Path
+  $n = 0
+  for ($y = 0; $y -lt $b.Height; $y += 2) { for ($x = 0; $x -lt $b.Width; $x += 2) { if (& $Test $b.GetPixel($x, $y)) { $n++ } } }
+  $b.Dispose()
+  $n
+}
+
+$picture = New-Object System.Drawing.Bitmap 200, 150
+[System.Drawing.Graphics]::FromImage($picture).Clear([System.Drawing.Color]::FromArgb(255, 0, 0))
+$picture.Save("$data\zz-red.png")
+& "$Dir\7z.exe" a "$data\backup.7z" "$data\zz-red.png" | Out-Null
+Set-ItemProperty $key Theme 3 -Type DWord
+Set-ItemProperty $key Accent 4 -Type DWord
+Set-ItemProperty $key Preview 1 -Type DWord
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep 1
+$p = Start-App SnugZip.exe "`"$data\backup.7z`""
+$h = $p.MainWindowHandle
+Send 'zz'
+Start-Sleep 3
+Save 'black-1-preview' $h
+$red = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -gt 240 -and $c.G -lt 15 -and $c.B -lt 15 }
+"red pixels in the preview: $red" | Out-Host
+if ($red -lt 1000) { throw 'the preview pane does not show the picture' }
+Check-Names 'main window' $h
+Send '^f'
+Send 'todo'
+Send '{ENTER}'
+Start-Sleep 1
+Save 'black-2-search' $h
+$rows = [Dlg]::SendMessageW([Dlg]::FindList($h), 0x1004 <# LVM_GETITEMCOUNT #>, [IntPtr]::Zero, [IntPtr]::Zero)
+"rows after the search: $rows" | Out-Host
+if ([int]$rows -ne 1) { throw "the search shows $rows rows, not 1" }
+Send '%t'; Send 'o'; Save 'black-3-appearance' $h
+Check-Names 'options' ([Shot]::GetForegroundWindow())
+Send '{ESC}'
+$p.Kill(); $p.WaitForExit()
+
+Remove-Item -ErrorAction Ignore "HKCU:\Software\SnugZip\FM\CompressExpert"
+Remove-ItemProperty $key CompressExpert -ErrorAction Ignore
+$p = Start-App SnugZipG.exe "a -ad `"$data\new.7z`" `"$data\Notes`""
+$dialog = [Shot]::GetForegroundWindow()
+Save 'black-4-add' $dialog
+$r = New-Object Shot+RECT; [Shot]::GetWindowRect($dialog, [ref]$r) | Out-Null; $simple = $r.B - $r.T
+Check-Names 'add to archive' $dialog
+[Dlg]::SendMessageW([Dlg]::GetDlgItem($dialog, 14700), 0x00F5 <# BM_CLICK #>, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+Save 'black-5-add-all' $dialog
+[Shot]::GetWindowRect($dialog, [ref]$r) | Out-Null
+"height of Add to archive: $simple, with all options $($r.B - $r.T)" | Out-Host
+if ($r.B - $r.T -le $simple) { throw 'More options does not make the window bigger' }
+$p.Kill(); $p.WaitForExit()
+Set-ItemProperty $key Preview 0 -Type DWord
+
 Remove-Item -Recurse -Force $data
 if ($lightParts) { throw "Light parts in the dark theme: $lightParts" }

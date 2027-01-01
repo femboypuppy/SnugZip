@@ -2,7 +2,19 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
-## [Unreleased]
+## [1.5.0]
+
+### Added
+- A black theme, and a choice of highlight colors.
+- "Add to archive" shows only name, format and password. The other settings are behind "More options".
+- Search inside archives: Ctrl+F finds names, also deep in folders.
+- Windows: a preview pane for pictures and text (View > Preview Pane, Alt+P).
+- Windows: screen readers can name the list of pages in Options and the preview.
+- Linux: the window remembers the format, compression and folders you used last.
+- Linux: the words that 7-Zip has translations for follow the language of your system. The other texts are English.
+
+### Fixed
+- Linux: "New archive" showed "&Archive:" with the "&".
 
 ### Removed
 - The files for an Arch package in the AUR. It was never published. On Arch, use the `.tar.gz`.

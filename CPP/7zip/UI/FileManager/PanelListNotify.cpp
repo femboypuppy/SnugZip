@@ -16,6 +16,7 @@
 
 #include "App.h"
 #include "../SnugZip/SizeUnits.h"
+#include "../SnugZip/PreviewPane.h"
 #include "../SnugZip/Theme.h"
 
 #include "Panel.h"
@@ -714,6 +715,22 @@ bool CPanel::OnCustomDraw(LPNMLVCUSTOMDRAW lplvcd, LRESULT &result)
     result = CDRF_NOTIFYITEMDRAW;
     return true;
     
+  #ifdef SNUGZIP
+  case CDDS_ITEMPOSTPAINT:
+  {
+    // a mark in the chosen color at the start of a selected row, as in the settings window
+    const int index = (int)lplvcd->nmcd.dwItemSpec;
+    RECT rect;
+    if (_listView.GetItemState(index, LVIS_SELECTED) && ListView_GetItemRect(_listView, index, &rect, LVIR_BOUNDS))
+    {
+      rect.right = rect.left + NSnug::Scale(3);
+      NSnug::FillRectColor(lplvcd->nmcd.hdc, rect, NSnug::Palette().Accent);
+    }
+    result = CDRF_DODEFAULT;
+    return true;
+  }
+  #endif
+
   case CDDS_ITEMPREPAINT:
     /*
     SelectObject(lplvcd->nmcd.hdc,
@@ -740,6 +757,10 @@ bool CPanel::OnCustomDraw(LPNMLVCUSTOMDRAW lplvcd, LRESULT &result)
     // lplvcd->clrText = RGB(0, 0, 0);
     // result = CDRF_NEWFONT;
     result = CDRF_NOTIFYITEMDRAW;
+    #ifdef SNUGZIP
+    if (NSnug::HasAccent())
+      result |= CDRF_NOTIFYPOSTPAINT;
+    #endif
     return true;
     
     // return false;
@@ -767,8 +788,49 @@ bool CPanel::OnCustomDraw(LPNMLVCUSTOMDRAW lplvcd, LRESULT &result)
   return false;
 }
 
+#ifdef SNUGZIP
+// shows the file with the focus in the preview pane
+void CPanel::UpdatePreview()
+{
+  if (!NSnug::IsPreviewOn() || this != &g_App.GetFocusedPanel())
+    return;
+  NSnug::CPreviewItem item;
+  const int focused = _listView.GetFocusedItem();
+  CRecordVector<UInt32> indices;
+  Get_ItemIndices_Operated(indices);
+  if (focused >= 0 && indices.Size() == 1)
+  {
+    const unsigned index = GetRealItemIndex(focused);
+    if (index == indices[0] && !IsItem_Folder(index))
+    {
+      const UString relPath = GetItemRelPath(index);
+      item.Name = GetItemName(index);
+      item.Size = GetItemSize(index);
+      if (IsFSFolder())
+        item.Path = GetFsPath() + relPath;
+      else if (IsArcFolder() && !_parentFolders.IsEmpty() && !_parentFolders.Back().IsVirtual)
+      {
+        // an archive on the disk. Not one that is only in memory, inside of another one
+        const CFolderLink &link = _parentFolders.Back();
+        item.Archive = fs2us(link.FilePath);
+        item.Path = GetFolderPath(_folder) + relPath;
+        NCOM::CPropVariant prop;
+        item.Encrypted = link.UsePassword
+            || (_folder->GetProperty(index, kpidEncrypted, &prop) == S_OK && prop.vt == VT_BOOL && VARIANT_BOOLToBool(prop.boolVal));
+      }
+      else
+        item.Name.Empty();
+    }
+  }
+  NSnug::ShowPreview(item);
+}
+#endif
+
 void CPanel::Refresh_StatusBar()
 {
+  #ifdef SNUGZIP
+  UpdatePreview();
+  #endif
   /*
   g_name_cnt++;
   char s[256];

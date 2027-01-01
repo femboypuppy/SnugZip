@@ -1,4 +1,5 @@
 // MyLoadMenu.cpp
+// Modified for SnugZip, 2027-01-01. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -21,6 +22,11 @@
 
 #include "PropertyNameRes.h"
 #include "resource.h"
+
+#ifdef SNUGZIP
+#include "../SnugZip/PreviewPane.h"
+#include "../SnugZip/resource.h"
+#endif
 
 using namespace NWindows;
 
@@ -429,6 +435,10 @@ void OnMenuActivating(HWND /* hWnd */, HMENU hMenu, int position)
     
     menu.CheckItemByID(IDM_VIEW_TWO_PANELS, g_App.NumPanels == 2);
     menu.CheckItemByID(IDM_VIEW_FLAT_VIEW, g_App.GetFlatMode());
+    #ifdef SNUGZIP
+    menu.CheckItemByID(IDM_VIEW_SNUG_PREVIEW, NSnug::IsPreviewOn());
+    menu.EnableItem(IDM_VIEW_SNUG_SEARCH, MF_BYCOMMAND | (g_App.GetFocusedPanel().IsArcFolder() ? MF_ENABLED : MF_GRAYED));
+    #endif
     menu.CheckItemByID(IDM_VIEW_ARCHIVE_TOOLBAR, g_App.ShowArchiveToolbar);
     menu.CheckItemByID(IDM_VIEW_STANDARD_TOOLBAR, g_App.ShowStandardToolbar);
     menu.CheckItemByID(IDM_VIEW_TOOLBARS_LARGE_BUTTONS, g_App.LargeButtons);
@@ -886,6 +896,14 @@ bool OnMenuCommand(HWND hWnd, unsigned id)
     case IDM_OPEN_PARENT_FOLDER:  g_App.OpenParentFolder(); break;
     case IDM_FOLDERS_HISTORY:     g_App.FoldersHistory(); break;
     case IDM_VIEW_FLAT_VIEW:      g_App.ChangeFlatMode(); break;
+    #ifdef SNUGZIP
+    case IDM_VIEW_SNUG_PREVIEW:
+      NSnug::SetPreviewOn(!NSnug::IsPreviewOn());
+      g_App.MoveSubWindows();
+      g_App.GetFocusedPanel().Refresh_StatusBar();
+      break;
+    case IDM_VIEW_SNUG_SEARCH:    g_App.GetFocusedPanel().SearchArchive(); break;
+    #endif
     case IDM_VIEW_REFRESH:        g_App.RefreshView(); break;
     case IDM_VIEW_AUTO_REFRESH:   g_App.Change_AutoRefresh_Mode(); break;
 

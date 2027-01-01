@@ -24,6 +24,7 @@ git diff 26.06 -- C CPP Asm DOC
 | 2026-12-27 | `CPP/7zip/UI/SnugZip`, `CPP/7zip/UI/FileManager/BrowseDialog2.cpp` | On Linux with Wine: colors for the parts that Wine draws, and files open in Linux programs |
 | 2026-12-27 | `packaging/linux` (new) | Start script, installer and menu entry for Linux |
 | 2026-12-30 | `CPP/7zip/UI/SnugZip`, `CPP/7zip/UI/FileManager` | Notice about a newer version, with a setting to turn it off |
+| 2027-01-01 | `CPP/7zip/UI/SnugZip`, `CPP/7zip/UI/FileManager`, `CPP/7zip/UI/GUI` | Black theme and highlight colors, preview pane, search inside archives, shorter "Add to archive" window |
 | 2026-12-26 | `packaging/Lang` | Translations of 7-Zip 26.06; the program name in the texts was replaced |
 
 ## Merging a new 7-Zip version

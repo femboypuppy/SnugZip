@@ -229,6 +229,20 @@ jobs:
           # the setup page of Windows 11 covers the screen of the ARM64 runner
           Stop-Process -Name WWAHost -Force -ErrorAction Ignore
           tests\screenshots.ps1 -Dir portable -Out screenshots
+      - name: TEMP pictures in the log
+        if: always() && matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($f in Get-ChildItem screenshots\black-*.png) {
+            $b = New-Object System.Drawing.Bitmap $f.FullName
+            $stream = New-Object IO.MemoryStream
+            $encoder = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+            $options = New-Object System.Drawing.Imaging.EncoderParameters 1
+            $options.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 60L
+            $b.Save($stream, $encoder, $options)
+            "PICTURE $($f.BaseName) $([Convert]::ToBase64String($stream.ToArray()))"
+          }
       - name: Files of the winget package
         if: matrix.arch == 'x64'
         shell: pwsh

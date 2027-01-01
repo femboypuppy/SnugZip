@@ -1,4 +1,5 @@
 // PanelItems.cpp
+// Modified for SnugZip, 2027-01-01. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -522,6 +523,15 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
   
   _headerToolBar.EnableButton(kParentFolderID, !IsRootFolder());
 
+  #ifdef SNUGZIP
+  if (!_search.IsEmpty() && _searchFolder != _currentFolderPrefix)
+  {
+    _search.Empty();
+    _flatMode = _flatBeforeSearch;
+  }
+  const UString searchMask = L"*" + _search + L"*";
+  #endif
+
   {
     CMyComPtr<IFolderSetFlatMode> folderSetFlatMode;
     _folder.QueryInterface(IID_IFolderSetFlatMode, &folderSetFlatMode);
@@ -721,6 +731,14 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
     }
     
     _selectedStatusVector.AddInReserved(selected);
+    #ifdef SNUGZIP
+    if (!_search.IsEmpty() && !DoesWildcardMatchName(searchMask, name))
+    {
+      // a hidden item must not be deleted or extracted with the selection
+      _selectedStatusVector.Back() = false;
+      continue;
+    }
+    #endif
 
     item.mask = LVIF_TEXT | LVIF_PARAM | LVIF_IMAGE;
 

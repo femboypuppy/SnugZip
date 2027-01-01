@@ -11,11 +11,10 @@ struct CSnugSettings
   unsigned SizeUnit;      // ESizeUnit
   unsigned PackSizeUnit;  // ESizeUnit
   unsigned Updates;       // 1: tell about new versions
+  unsigned Accent;        // highlight color: 0 - none chosen, 1..kNumAccents
 
   void Load();
   void Save() const;
-
-  static unsigned ReadTheme();
 };
 
 }

@@ -49,18 +49,22 @@ Both are native Linux programs and need glibc 2.35 or later (Ubuntu 22.04, Debia
 
 The window is made for Linux, so it is not the same as the Windows one. It follows the theme of your desktop. It opens, extracts, makes and tests archives, adds and deletes files, and asks for passwords. Right-click the title "Size" or "Packed size" to choose units.
 The files are shown as a tree. The sidebar (F9) previews the selected picture, PDF, text or sound file. PDF needs `poppler` (Arch) or `poppler-utils` (Debian, Ubuntu), and sound needs `ffmpeg` or PipeWire. Most desktops have them already.
+The search box (Ctrl+F) finds files by name, also deep in folders. In the View menu you can choose a highlight color and a black background. The window remembers the format and folders you used last. The words that 7-Zip has translations for follow the language of your system; the rest is English.
 You can drag files out of the window into a folder, and File > Open recent has the last archives. It makes 7z, ZIP, TAR, TAR.GZ, TAR.XZ and TAR.BZ2.
 In Dolphin (KDE) and Nautilus (GNOME), the right-click menu has SnugZip: "Extract here", "Extract to…" and "Add to archive…". Nautilus needs `python-nautilus` (Arch), `nautilus-python` (Fedora) or `python3-nautilus` (Debian, Ubuntu), and a new login after you install.
 A file that you open from an archive goes to your Linux program. After you save it there, go back to SnugZip (before you close it), and it asks to put the new version into the archive.
 
 Not in the Linux window yet:
 
-- The benchmark, two panels, translations and most settings. The command line has the benchmark: `snugz b`.
+- The benchmark, two panels and most settings. The command line has the benchmark: `snugz b`.
 - Changing a compressed tar file.
 
 ## What is different from 7-Zip on Windows
 
-- **Dark and light theme** in all windows. It follows Windows, or you choose.
+- **Dark, light and black theme** in all windows, with a choice of highlight colors. It follows Windows, or you choose.
+- **Preview pane** (Alt+P): see a picture or a text file next to the list.
+- **Search inside archives** (Ctrl+F): find a file by a part of its name, also deep in folders.
+- **Simple "Add to archive"**: name, format and password. The other settings are behind "More options".
 - **New toolbar and icons** that stay sharp on high-resolution displays.
 - **Windows 11 context menu**: SnugZip is in the first level, not behind "Show more options".
 - **Size units**: show Size and Packed Size as bytes, KB, MB, GB, TB or automatically, each column separately.

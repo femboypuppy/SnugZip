@@ -14,6 +14,7 @@ enum ETheme
   kTheme_System,
   kTheme_Light,
   kTheme_Dark,
+  kTheme_Black,   // dark, with a fully black background
   kTheme_Count
 };
 
@@ -33,6 +34,8 @@ struct CPalette
 
 bool IsWine(); // on Linux
 bool IsDark();
+bool HasAccent(); // the user chose a highlight color
+const unsigned kNumAccents = 6;
 const CPalette &Palette();
 
 /* Reads the setting again. Then it updates all windows of the current thread.

@@ -37,6 +37,10 @@ extern bool g_IsNT;
 #include "ExtractRes.h"
 #include "resource2.h"
 
+#ifdef SNUGZIP
+#include "../SnugZip/CompressSimple.h"
+#endif
+
 // #define PRINT_PARAMS
 
 #ifdef Z7_LANG
@@ -548,6 +552,10 @@ bool CCompressDialog::OnInit()
   // OnButtonSFX();
 
   NormalizePosition();
+
+  #ifdef SNUGZIP
+  NSnug::SimpleCompressDialog(*this);
+  #endif
 
   return CModalDialog::OnInit();
 }
