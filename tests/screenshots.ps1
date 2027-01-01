@@ -166,7 +166,6 @@ foreach ($theme in 'light', 'dark') {
   }
 }
 # The black theme with a chosen color, the preview pane, the search and the simple "Add to archive" window
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Dlg {
@@ -181,20 +180,9 @@ public static class Dlg {
   }
 }
 '@
-# every control that takes the keyboard needs a name, or a screen reader cannot say what it is
 function Check-Names($Title, $Hwnd) {
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle($Hwnd)
-  $condition = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty), $true
-  $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
-  $unnamed = @()
-  foreach ($e in $found) {
-    $c = $e.Current
-    if ($c.IsOffscreen) { continue }
-    "  ${Title}: $($c.ControlType.ProgrammaticName) '$($c.Name)' $($c.ClassName)" | Out-Host
-    if (-not $c.Name) { $unnamed += "$($c.ControlType.ProgrammaticName) $($c.ClassName) $($c.AutomationId)" }
-  }
-  if (-not $found.Count) { throw "$Title has no control for the keyboard" }
-  if ($unnamed) { throw "$Title has controls without a name: $($unnamed -join ', ')" }
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\control-names.ps1" -Hwnd ([long]$Hwnd) -Title $Title | Out-Host
+  if ($LASTEXITCODE) { throw "$Title does not pass the screen reader check" }
 }
 function Count-Pixels($Path, $Test) {
   $b = New-Object System.Drawing.Bitmap $Path
@@ -221,6 +209,9 @@ Save 'black-1-preview' $h
 $red = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -gt 240 -and $c.G -lt 15 -and $c.B -lt 15 }
 "red pixels in the preview: $red" | Out-Host
 if ($red -lt 1000) { throw 'the preview pane does not show the picture' }
+$purple = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -eq 0x82 -and $c.G -eq 0x50 -and $c.B -eq 0xDF }
+"pixels in the chosen color: $purple" | Out-Host
+if ($purple -lt 5) { throw 'the selected row has no mark in the chosen color' }
 Check-Names 'main window' $h
 Send '^f'
 Send 'todo'

@@ -686,7 +686,11 @@ bool CPanel::OnNotifyList(LPNMHDR header, LRESULT &result)
 
     case NM_CUSTOMDRAW:
     {
-      if (_mySelectMode || (_markDeletedItems && _thereAreDeletedItems))
+      if (_mySelectMode || (_markDeletedItems && _thereAreDeletedItems)
+          #ifdef SNUGZIP
+          || NSnug::HasAccent()
+          #endif
+         )
         return OnCustomDraw((LPNMLVCUSTOMDRAW)header, result);
       break;
     }
