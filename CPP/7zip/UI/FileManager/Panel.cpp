@@ -4,6 +4,9 @@
 #include "StdAfx.h"
 
 #include <windowsx.h>
+#ifdef SNUGZIP
+#include <oleacc.h>
+#endif
 
 #include "../../../Common/IntToString.h"
 #include "../../../Common/StringConvert.h"
@@ -36,6 +39,16 @@
 #include "RootFolder.h"
 
 #include "PropertyNameRes.h"
+
+#ifdef SNUGZIP
+// the list and the address box have no label, so a screen reader gets their names here
+static void SetAccessibleName(HWND window, const wchar_t *name)
+{
+  CMyComPtr<IAccPropServices> services;
+  if (::CoCreateInstance(CLSID_AccPropServices, NULL, CLSCTX_INPROC_SERVER, IID_IAccPropServices, (void **)&services) == S_OK)
+    services->SetHwndPropStr(window, (DWORD)OBJID_CLIENT, CHILDID_SELF, PROPID_ACC_NAME, name);
+}
+#endif
 
 using namespace NWindows;
 using namespace NControl;
@@ -494,6 +507,12 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
      _comboBoxEdit._origWindowProc =
       (WNDPROC)_comboBoxEdit.SetLongPtr(GWLP_WNDPROC, LONG_PTR(ComboBoxEditSubclassProc));
 #endif
+
+  #ifdef SNUGZIP
+  SetAccessibleName(_listView, L"Files");
+  SetAccessibleName((HWND)_headerComboBox.SendMsg(CBEM_GETCOMBOCONTROL), L"Address");
+  SetAccessibleName((HWND)_headerComboBox.SendMsg(CBEM_GETEDITCONTROL), L"Address");
+  #endif
 
   _statusBar.Create(WS_CHILD | WS_VISIBLE, L"Status", (*this), _statusBarID);
   // _statusBar2.Create(WS_CHILD | WS_VISIBLE, L"Status", (*this), _statusBarID + 1);

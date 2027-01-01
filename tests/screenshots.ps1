@@ -202,6 +202,8 @@ Set-ItemProperty $key Accent 4 -Type DWord
 Set-ItemProperty $key Preview 1 -Type DWord
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
+# the runner sometimes opens this window of Windows on its own, and it takes the keys
+Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
 $p = Start-App SnugZip.exe "`"$data\backup.7z`""
 $h = $p.MainWindowHandle
 Send 'zz'
@@ -214,6 +216,8 @@ $purple = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -eq 0x82 -and
 "pixels in the chosen color: $purple" | Out-Host
 if ($purple -lt 5) { throw 'the selected row has no mark in the chosen color' }
 Check-Names 'main window' $h
+Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
+[Shot]::SetForegroundWindow($h) | Out-Null
 Send '^f'
 Send 'todo'
 Send '{ENTER}'

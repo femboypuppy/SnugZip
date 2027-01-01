@@ -10,7 +10,7 @@ LIBS = $(LIBS) comctl32.lib htmlhelp.lib comdlg32.lib Mpr.lib Gdi32.lib
 CFLAGS = $(CFLAGS) -DZ7_DEVICE_FILE
 LFLAGS = $(LFLAGS) /DELAYLOAD:mpr.dll
 LFLAGS = $(LFLAGS) /DELAYLOAD:winhttp.dll
-LIBS = $(LIBS) delayimp.lib shlwapi.lib winhttp.lib gdiplus.lib
+LIBS = $(LIBS) delayimp.lib shlwapi.lib winhttp.lib gdiplus.lib oleacc.lib
 !ENDIF
 
 SNUG_OBJS = \
