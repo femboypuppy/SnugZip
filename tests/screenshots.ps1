@@ -99,10 +99,7 @@ function Save($Name, $Hwnd) {
 }
 function Send($Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 700 }
 
-# waits for the main window. IntPtr.Zero is true in PowerShell, so it needs the comparison
-function Start-App($Exe, $Arguments) {
-  $p = Start-Process -PassThru "$Dir\$Exe" $Arguments
-  for ($i = 0; $i -lt 60 -and $p.MainWindowHandle -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
+function Set-Front($p) {
   [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
   Start-Sleep -Milliseconds 500
   # Esc closes the Start and Search panels, and after a key Windows lets this script change the front window
@@ -111,6 +108,13 @@ function Start-App($Exe, $Arguments) {
     [Shot]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
     Start-Sleep -Milliseconds 500
   }
+}
+
+# waits for the main window. IntPtr.Zero is true in PowerShell, so it needs the comparison
+function Start-App($Exe, $Arguments) {
+  $p = Start-Process -PassThru "$Dir\$Exe" $Arguments
+  for ($i = 0; $i -lt 60 -and $p.MainWindowHandle -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
+  Set-Front $p
   $p
 }
 
@@ -218,9 +222,8 @@ $purple = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -eq 0x82 -and
 if ($purple -lt 5) { throw 'the selected row has no mark in the chosen color' }
 Check-Names 'main window' $h
 Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
-Save 'black-1-names' $h
+Set-Front $p # a window of the runner can come to the front while the names are read
 Send '^f'
-Save 'black-2-box' ([Shot]::GetForegroundWindow())
 Send 'todo'
 Send '{ENTER}'
 Start-Sleep 1

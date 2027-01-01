@@ -94,9 +94,15 @@ static void Apply(HWND dialog, CSimple &s)
   const RECT format = GetPlace(dialog, ::GetDlgItem(dialog, IDC_COMPRESS_FORMAT));
   const RECT browse = GetPlace(dialog, ::GetDlgItem(dialog, IDB_COMPRESS_SET_ARCHIVE));
   RECT first = { 0, 0, 0, 0 };
+  RECT show = { 0, 0, 0, 0 };
   FOR_VECTOR (i, s.Moved)
-    if (::GetDlgCtrlID(s.Moved[i].Window) == IDT_PASSWORD_ENTER)
+  {
+    const int id = ::GetDlgCtrlID(s.Moved[i].Window);
+    if (id == IDT_PASSWORD_ENTER)
       first = s.Moved[i].Rect;
+    else if (id == IDX_PASSWORD_SHOW)
+      show = s.Moved[i].Rect;
+  }
 
   const int gap = Scale(12);
   int bottom = format.bottom;
@@ -108,7 +114,9 @@ static void Apply(HWND dialog, CSimple &s)
     const RECT &r = s.Moved[i].Rect;
     if (IsIn(id, kPassword, Z7_ARRAY_SIZE(kPassword)))
     {
-      const int y = r.top - first.top + format.bottom + gap;
+      // "Encrypt file names" comes right after "Show Password": the list between them is hidden
+      const int top = (id == IDX_COMPRESS_ENCRYPT_FILE_NAMES) ? show.bottom + Scale(6) : r.top;
+      const int y = top - first.top + format.bottom + gap;
       Place(c, label.left, y, browse.right - label.left, r.bottom - r.top);
       bottom = MyMax(bottom, y + (int)(r.bottom - r.top));
     }

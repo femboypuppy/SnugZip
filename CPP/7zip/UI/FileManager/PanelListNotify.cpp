@@ -850,6 +850,11 @@ void CPanel::Refresh_StatusBar()
     UString s;
     s.Add_UInt32(indices.Size());
     s += " / ";
+    #ifdef SNUGZIP
+    if (!_search.IsEmpty())
+      s.Add_UInt32((unsigned)_listView.GetItemCount());
+    else
+    #endif
     s.Add_UInt32(_selectedStatusVector.Size());
 
     // UString s1 = MyFormatNew(g_App.LangString_N_SELECTED_ITEMS, NumberToString(indices.Size()));
