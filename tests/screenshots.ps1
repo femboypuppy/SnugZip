@@ -180,9 +180,10 @@ public static class Dlg {
   }
 }
 '@
+$namesFailed = @()
 function Check-Names($Title, $Hwnd) {
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\control-names.ps1" -Hwnd ([long]$Hwnd) -Title $Title | Out-Host
-  if ($LASTEXITCODE) { throw "$Title does not pass the screen reader check" }
+  if ($LASTEXITCODE) { $script:namesFailed += $Title }
 }
 function Count-Pixels($Path, $Test) {
   $b = New-Object System.Drawing.Bitmap $Path
@@ -240,6 +241,7 @@ Save 'black-5-add-all' $dialog
 if ($r.B - $r.T -le $simple) { throw 'More options does not make the window bigger' }
 $p.Kill(); $p.WaitForExit()
 Set-ItemProperty $key Preview 0 -Type DWord
+if ($namesFailed) { throw "the screen reader check failed for: $($namesFailed -join ', ')" }
 
 Remove-Item -Recurse -Force $data
 if ($lightParts) { throw "Light parts in the dark theme: $lightParts" }
