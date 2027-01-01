@@ -72,6 +72,7 @@ function Save($Name, $Hwnd) {
   # another window in front would be in the picture, and it would get the keys
   $front = Get-FrontProcessId
   if ($front -ne $p.Id) {
+    if ($p.HasExited) { "the program ended with code {0:X}" -f $p.ExitCode | Out-Host }
     Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Format-Table Id, Name, MainWindowTitle | Out-Host
     throw "$Name is behind a window of process $front ($((Get-Process -Id $front).Name))"
   }
@@ -217,8 +218,9 @@ $purple = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -eq 0x82 -and
 if ($purple -lt 5) { throw 'the selected row has no mark in the chosen color' }
 Check-Names 'main window' $h
 Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
-[Shot]::SetForegroundWindow($h) | Out-Null
+Save 'black-1-names' $h
 Send '^f'
+Save 'black-2-box' ([Shot]::GetForegroundWindow())
 Send 'todo'
 Send '{ENTER}'
 Start-Sleep 1
