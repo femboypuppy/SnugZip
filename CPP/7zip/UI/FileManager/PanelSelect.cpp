@@ -168,6 +168,17 @@ void CPanel::SelectSpec(bool selectMode)
 }
 
 #ifdef SNUGZIP
+void SnugTrace(const char *s) // TEMP
+{
+  const HANDLE h = ::CreateFileA("C:\\snugtrace.txt", FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL);
+  if (h == INVALID_HANDLE_VALUE)
+    return;
+  DWORD n;
+  ::WriteFile(h, s, (DWORD)strlen(s), &n, NULL);
+  ::WriteFile(h, "\n", 1, &n, NULL);
+  ::CloseHandle(h);
+}
+
 // shows the files of the archive with this text in the name, also those in folders
 void CPanel::SearchArchive()
 {
@@ -181,10 +192,13 @@ void CPanel::SearchArchive()
     return;
   if (_search.IsEmpty())
     _flatBeforeSearch = _flatMode;
+  SnugTrace("search: box closed");
   _search = dlg.Value;
   _searchFolder = _currentFolderPrefix;
   _flatMode = !_search.IsEmpty() || _flatBeforeSearch;
+  SnugTrace("search: refresh");
   RefreshListCtrl_SaveFocused();
+  SnugTrace("search: done");
 }
 #endif
 

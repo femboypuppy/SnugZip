@@ -798,6 +798,7 @@ void CPanel::UpdatePreview()
 {
   if (!NSnug::IsPreviewOn() || this != &g_App.GetFocusedPanel())
     return;
+  SnugTrace("preview: update");
   NSnug::CPreviewItem item;
   const int focused = _listView.GetFocusedItem();
   CRecordVector<UInt32> indices;
@@ -827,6 +828,7 @@ void CPanel::UpdatePreview()
     }
   }
   NSnug::ShowPreview(item);
+  SnugTrace("preview: done");
 }
 #endif
 

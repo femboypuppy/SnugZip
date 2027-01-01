@@ -548,13 +548,16 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
   }
   */
 
+  SnugTrace("refresh: flat mode set"); // TEMP
   _isDirVector.Clear();
   // DWORD tickCount1 = GetTickCount();
   IFolderFolder *folder = _folder;
   RINOK(_folder->LoadItems())
   // DWORD tickCount2 = GetTickCount();
   // OutputDebugString(TEXT("Start Dir\n"));
+  SnugTrace("refresh: loaded");
   RINOK(InitColumns())
+  SnugTrace("refresh: columns");
 
   UInt32 numItems;
   _folder->GetNumberOfItems(&numItems);
@@ -906,6 +909,7 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
     So we need to allow Notify(), when windows requests names during the following code.
   */
 
+  SnugTrace("refresh: items added");
   Print_OnNotify("after Load");
 
   disableNotify.SetMemMode_Enable();
@@ -919,6 +923,7 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
   SetSortRawStatus();
   _listView.SortItems(CompareItems, (LPARAM)this);
   // OutputDebugStringA("=== Sort after");
+  SnugTrace("refresh: sorted");
   Print_OnNotify("after  Sort");
 
   if (cursorIndex < 0 && _listView.GetItemCount() > 0)
@@ -946,6 +951,7 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
 
   _listView.InvalidateRect(NULL, true);
   
+  SnugTrace("refresh: drawn");
   Print_OnNotify("after InvalidateRect");
   /*
   _listView.UpdateWindow();

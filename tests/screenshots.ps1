@@ -72,6 +72,7 @@ function Save($Name, $Hwnd) {
   # another window in front would be in the picture, and it would get the keys
   $front = Get-FrontProcessId
   if ($front -ne $p.Id) {
+    Get-Content C:\snugtrace.txt -Tail 40 -ErrorAction Ignore | Out-Host # TEMP
     if ($p.HasExited) { "the program ended with code {0:X}" -f $p.ExitCode | Out-Host }
     Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Format-Table Id, Name, MainWindowTitle | Out-Host
     throw "$Name is behind a window of process $front ($((Get-Process -Id $front).Name))"
