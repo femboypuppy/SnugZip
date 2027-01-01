@@ -1,5 +1,5 @@
 #!/bin/sh
-# Puts the files of SnugZip into a system folder, for the .deb, the .rpm and the AUR package.
+# Puts the files of SnugZip into a system folder, for the .deb and the .rpm.
 # usage: packaging/linux/system.sh <root folder> <snugz> <snugzip>
 set -e
 umask 022

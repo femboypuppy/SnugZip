@@ -2,6 +2,11 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
+## [Unreleased]
+
+### Removed
+- The files for an Arch package in the AUR. It was never published. On Arch, use the `.tar.gz`.
+
 ## [1.4.0]
 
 This version changes only Linux. The Windows program is the same as 1.3.0.
