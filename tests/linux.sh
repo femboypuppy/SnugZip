@@ -81,7 +81,7 @@ for _ in $(seq 50); do [ -s "$tmp/port" ] && break; sleep .1; done
 export SNUGZIP_UPDATE_URL="http://127.0.0.1:$(cat "$tmp/port")/" no_proxy=127.0.0.1
 
 Xvfb -displayfd 3 -screen 0 1280x900x24 3> "$tmp/display" 2>/dev/null & pids+=($!)
-for _ in $(seq 50); do [ -s "$tmp/display" ] && break; sleep .1; done
+for _ in $(seq 300); do [ -s "$tmp/display" ] && break; sleep .1; done  # a busy runner takes more than 5 seconds
 DISPLAY=":$(cat "$tmp/display")"; export DISPLAY
 openbox > /dev/null 2>&1 & pids+=($!)
 sleep 1
