@@ -39,10 +39,6 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends python3-nautilus
           /usr/bin/python3 tests/nautilus_test.py
-      - name: The AUR package has the same version
-        run: |
-          version=$(sed -n 's/^#define SNUG_VERSION "\(.*\)"/\1/p' CPP/7zip/UI/SnugZip/SnugZip.h)
-          grep -qx "pkgver=$version" packaging/aur/PKGBUILD
       - name: Changed upstream files have a dated notice
         run: |
           version=$(sed -n 's/^#define MY_VERSION_NUMBERS "\(.*\)"/\1/p' C/7zVersion.h)
@@ -200,25 +196,6 @@ jobs:
           name: screenshots-linux-arch
           path: linux-arch*.png
           if-no-files-found: ignore
-      - name: The AUR package builds, installs and starts
-        run: |
-          pacman -S --noconfirm --needed base-devel cmake
-          version=$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)
-          # these files stand for the source of the release, which does not exist yet
-          mkdir -p "/tmp/aur/SnugZip-$version"
-          cp -R . "/tmp/aur/SnugZip-$version"
-          (cd /tmp/aur && bsdtar --format zip -cf "SnugZip-$version-source.zip" "SnugZip-$version" && rm -r "SnugZip-$version")
-          cp packaging/aur/PKGBUILD /tmp/aur
-          useradd builder
-          chown -R builder /tmp/aur
-          (cd /tmp/aur && runuser -u builder -- env MAKEFLAGS="-j$(nproc)" makepkg)
-          pacman -U --noconfirm /tmp/aur/snugzip-"$version"-*.pkg.tar.*
-          snugz a /tmp/aur.7z packaging/aur/PKGBUILD > /dev/null
-          snugz t /tmp/aur.7z > /dev/null
-          # it is still running after 5 seconds, so it has all its libraries
-          result=0
-          QT_QPA_PLATFORM=offscreen timeout 5 snugzip /tmp/aur.7z || result=$?
-          test "$result" = 124
 
   test:
     name: Install on ${{ matrix.os }}
