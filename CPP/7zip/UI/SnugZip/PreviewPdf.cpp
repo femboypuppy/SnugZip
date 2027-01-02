@@ -4,8 +4,12 @@
 
 // the headers of Windows Runtime raise it, and every warning stops the build
 #ifdef _MSC_VER
-#pragma warning(disable : 5204)
+#pragma warning(disable : 4265 5204 5256)
 #endif
+
+// the build asks for the API of old Windows, where shcore.h hides these two stream functions
+#undef NTDDI_VERSION
+#define NTDDI_VERSION 0x0A000000
 
 #include <roapi.h>
 #include <shcore.h>
