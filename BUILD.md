@@ -44,7 +44,7 @@ tools/package_linux.sh
 The window is in `CPP/7zip/UI/SnugZipQt`. It does its work with `snugz`, and the script also tests how it uses it.
 `tests/linux.sh <package>` tests the package in a temporary folder.
 
-The Flatpak package needs `flatpak-builder` and the Flathub remote, from where it gets the KDE runtime:
+The Flatpak package needs `flatpak-builder`, `elfutils` and the Flathub remote, from where it gets the KDE runtime:
 
 ```bash
 flatpak-builder --user --install-deps-from=flathub --repo=repo build packaging/linux/flatpak/io.github.femboypuppy.SnugZip.yml

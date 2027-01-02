@@ -151,7 +151,7 @@ jobs:
       - name: Install Flatpak and a screen
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends flatpak flatpak-builder xvfb xauth xdotool dbus-daemon
+          sudo apt-get install -qy --no-install-recommends flatpak flatpak-builder elfutils xvfb xauth xdotool dbus-daemon
           # Ubuntu 24.04 does not let the sandbox of the build start without this
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
