@@ -229,6 +229,19 @@ jobs:
           # the setup page of Windows 11 covers the screen of the ARM64 runner
           Stop-Process -Name WWAHost -Force -ErrorAction Ignore
           tests\screenshots.ps1 -Dir portable -Out screenshots
+      - name: TEMP pictures in the log
+        if: always() && matrix.runner == 'windows-2025'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq image/jpeg
+          $q = New-Object System.Drawing.Imaging.EncoderParameters 1
+          $q.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]70)
+          foreach ($f in Get-ChildItem screenshots\*.png | Where-Object Name -match '^(dark-1|black-)') {
+            $b = [System.Drawing.Image]::FromFile($f); $m = New-Object IO.MemoryStream
+            $b.Save($m, $codec, $q); $b.Dispose()
+            "PICTURE $($f.BaseName) $([Convert]::ToBase64String($m.ToArray()))"
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
