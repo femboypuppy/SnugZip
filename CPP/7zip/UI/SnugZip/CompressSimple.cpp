@@ -10,6 +10,7 @@
 
 #include "CompressSimple.h"
 #include "Theme.h"
+#include "Words.h"
 
 using namespace NWindows;
 
@@ -74,7 +75,7 @@ static void HideExpert(HWND dialog, CSimple &s)
 
 static void Apply(HWND dialog, CSimple &s)
 {
-  ::SetDlgItemTextW(dialog, kButtonId, s.Expert ? L"Fewer options" : L"More options");
+  ::SetDlgItemTextW(dialog, kButtonId, Tr(s.Expert ? "Fewer options" : "More options"));
   if (s.Expert)
   {
     FOR_VECTOR (i, s.Hidden)

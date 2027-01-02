@@ -529,6 +529,7 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
     _search.Empty();
     _flatMode = _flatBeforeSearch;
   }
+  UpdateSearchBox();
   const UString searchMask = L"*" + _search + L"*";
   #endif
 

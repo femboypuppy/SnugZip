@@ -168,20 +168,25 @@ void CPanel::SelectSpec(bool selectMode)
 }
 
 #ifdef SNUGZIP
-// shows the files of the archive with this text in the name, also those in folders
 void CPanel::SearchArchive()
 {
   if (!IsArcFolder())
     return;
-  CComboDialog dlg;
-  dlg.Title = "Search in Archive";
-  dlg.Static = "Part of the name (empty: show everything):";
-  dlg.Value = _search;
-  if (dlg.Create(GetParent()) != IDOK)
+  ::SetFocus(_searchBox);
+  ::SendMessageW(_searchBox, EM_SETSEL, 0, -1);
+}
+
+// shows the files of the archive with the typed text in the name, also those in folders
+void CPanel::ApplySearch()
+{
+  wchar_t text[256];
+  ::GetWindowTextW(_searchBox, text, Z7_ARRAY_SIZE(text));
+  const UString search (text);
+  if (search == _search || !IsArcFolder())
     return;
   if (_search.IsEmpty())
     _flatBeforeSearch = _flatMode;
-  _search = dlg.Value;
+  _search = search;
   _searchFolder = _currentFolderPrefix;
   _flatMode = !_search.IsEmpty() || _flatBeforeSearch;
   RefreshListCtrl_SaveFocused();

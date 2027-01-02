@@ -15,11 +15,13 @@ int PreviewWidth(int windowWidth);
 void MovePreview(HWND parent, int x, int y, int width, int height);
 
 /* "archive" is empty for a file of the disk, and then "path" is its full path.
-   Otherwise "path" is the path inside of the archive. An empty "name" shows nothing. */
+   Otherwise "path" is the path inside of the archive, or of the last one of "inner":
+   archives inside of "archive", each with its path in the one before. An empty "name" shows nothing. */
 struct CPreviewItem
 {
   UString Name;
   UString Archive;
+  UStringVector Inner;
   UString Path;
   UInt64 Size;
   bool Encrypted;
@@ -28,6 +30,9 @@ struct CPreviewItem
 };
 
 void ShowPreview(const CPreviewItem &item);
+
+// play or stop the sound that is shown, for the keyboard
+void TogglePreviewSound();
 
 }
 

@@ -12,7 +12,7 @@ $out = "$root\dist\release"
 $version = [regex]::Match((Get-Content -Raw "$root\CPP\7zip\UI\SnugZip\SnugZip.h"), 'SNUG_VERSION "([\d.]+)"').Groups[1].Value
 New-Item -ItemType Directory -Force $out | Out-Null
 
-Copy-Item -Recurse -Force "$root\packaging\Lang", "$root\packaging\7-zip.chm" $bin
+Copy-Item -Recurse -Force "$root\packaging\Lang", "$root\packaging\SnugLang", "$root\packaging\7-zip.chm" $bin
 Copy-Item -Force "$root\LICENSE" "$bin\License.txt"
 Copy-Item -Force "$root\THIRD_PARTY_NOTICES.md" "$bin\ThirdPartyNotices.txt"
 Copy-Item -Force "$root\DOC\copying.txt" "$bin\LGPL-2.1.txt"

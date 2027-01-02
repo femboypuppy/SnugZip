@@ -62,8 +62,8 @@ Not in the Linux window yet:
 ## What is different from 7-Zip on Windows
 
 - **Dark, light and black theme** in all windows, with a choice of highlight colors. It follows Windows, or you choose.
-- **Preview pane** (Alt+P): see a picture or a text file next to the list.
-- **Search inside archives** (Ctrl+F): find a file by a part of its name, also deep in folders.
+- **Preview pane** (Alt+P): see a picture, a text file or the first page of a PDF next to the list, and play sound (Ctrl+P).
+- **Search inside archives** (Ctrl+F): type in the box above the list to find a file by a part of its name, also deep in folders.
 - **Simple "Add to archive"**: name, format and password. The other settings are behind "More options".
 - **New toolbar and icons** that stay sharp on high-resolution displays.
 - **Windows 11 context menu**: SnugZip is in the first level, not behind "Show more options".

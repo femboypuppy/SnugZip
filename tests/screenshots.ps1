@@ -175,6 +175,7 @@ Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Dlg {
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint GetDlgItemTextW(IntPtr h, int id, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
   public static IntPtr FindList(IntPtr h) {
@@ -203,6 +204,25 @@ $picture = New-Object System.Drawing.Bitmap 200, 150
 [System.Drawing.Graphics]::FromImage($picture).Clear([System.Drawing.Color]::FromArgb(255, 0, 0))
 $picture.Save("$data\zz-red.png")
 & "$Dir\7z.exe" a "$data\backup.7z" "$data\zz-red.png" | Out-Null
+# a picture in an archive inside of the archive, a PDF page that is all blue, and a sound
+Copy-Item "$data\zz-red.png" "$data\inner.png"
+& "$Dir\7z.exe" a "$data\zzn.zip" "$data\inner.png" | Out-Null
+$objects = '<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 150] /Contents 4 0 R >>',
+  "<< /Length 25 >>`nstream`n0 0 1 rg 0 0 200 150 re f`nendstream"
+$pdf = "%PDF-1.4`n"
+$offsets = @()
+for ($i = 0; $i -lt $objects.Count; $i++) { $offsets += $pdf.Length; $pdf += "$($i + 1) 0 obj`n$($objects[$i])`nendobj`n" }
+$xref = $pdf.Length
+$pdf += "xref`n0 5`n0000000000 65535 f `n" + (($offsets | ForEach-Object { '{0:D10} 00000 n ' -f $_ }) -join "`n") +
+  "`ntrailer`n<< /Size 5 /Root 1 0 R >>`nstartxref`n$xref`n%%EOF`n"
+[IO.File]::WriteAllText("$data\zzp.pdf", $pdf, [Text.Encoding]::ASCII)
+$samples = 8000
+$wav = New-Object IO.BinaryWriter ([IO.File]::Create("$data\zzs.wav"))
+$wav.Write([char[]]'RIFF'); $wav.Write([int](36 + $samples)); $wav.Write([char[]]'WAVEfmt '); $wav.Write([int]16)
+$wav.Write([int16]1); $wav.Write([int16]1); $wav.Write([int]8000); $wav.Write([int]8000); $wav.Write([int16]1); $wav.Write([int16]8)
+$wav.Write([char[]]'data'); $wav.Write([int]$samples); $wav.Write((New-Object byte[] $samples)); $wav.Close()
+& "$Dir\7z.exe" a "$data\backup.7z" "$data\zzn.zip" "$data\zzp.pdf" "$data\zzs.wav" | Out-Null
 Set-ItemProperty $key Theme 3 -Type DWord
 Set-ItemProperty $key Accent 4 -Type DWord
 Set-ItemProperty $key Preview 1 -Type DWord
@@ -212,7 +232,7 @@ Start-Sleep 1
 Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
 $p = Start-App SnugZip.exe "`"$data\backup.7z`""
 $h = $p.MainWindowHandle
-Send 'zz'
+Send 'zz-'
 Start-Sleep 3
 Save 'black-1-preview' $h
 $red = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -gt 240 -and $c.G -lt 15 -and $c.B -lt 15 }
@@ -222,11 +242,34 @@ $purple = Count-Pixels "$Out\black-1-preview.png" { param($c) $c.R -eq 0x82 -and
 "pixels in the chosen color: $purple" | Out-Host
 if ($purple -lt 5) { throw 'the selected row has no mark in the chosen color' }
 Check-Names 'main window' $h
+Start-Sleep 2
+Send 'zzp'
+Start-Sleep 3
+Save 'black-1-pdf' $h
+$blue = Count-Pixels "$Out\black-1-pdf.png" { param($c) $c.B -gt 240 -and $c.R -lt 15 -and $c.G -lt 15 }
+"blue pixels of the PDF page: $blue" | Out-Host
+if ($blue -lt 1000) { throw 'the preview pane does not show the PDF page' }
+Start-Sleep 2
+Send 'zzs'
+Start-Sleep 3
+Save 'black-1-sound' $h
+Check-Names 'main window with a sound' $h
+Send '^p'; Send '^p'
+Start-Sleep 2
+Send 'zzn'
+Send '{ENTER}'
+Start-Sleep 2
+Send 'i'
+Start-Sleep 3
+Save 'black-1-inner' $h
+$red = Count-Pixels "$Out\black-1-inner.png" { param($c) $c.R -gt 240 -and $c.G -lt 15 -and $c.B -lt 15 }
+"red pixels of the picture in the inner archive: $red" | Out-Host
+if ($red -lt 1000) { throw 'no preview in an archive inside of an archive' }
+Send '{BACKSPACE}'
 Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
 Send '^f'
 Send 'todo'
-Send '{ENTER}'
-Start-Sleep 1
+Start-Sleep 2
 Save 'black-2-search' $h
 $rows = [Dlg]::SendMessageW([Dlg]::FindList($h), 0x1004 <# LVM_GETITEMCOUNT #>, [IntPtr]::Zero, [IntPtr]::Zero)
 "rows after the search: $rows" | Out-Host
@@ -250,6 +293,17 @@ Save 'black-5-add-all' $dialog
 if ($r.B - $r.T -le $simple) { throw 'More options does not make the window bigger' }
 $p.Kill(); $p.WaitForExit()
 Set-ItemProperty $key Preview 0 -Type DWord
+# the words of SnugZip in German
+Set-ItemProperty HKCU:\Software\SnugZip Lang de
+$p = Start-App SnugZipG.exe "a -ad `"$data\new.7z`" `"$data\Notes`""
+$dialog = [Shot]::GetForegroundWindow()
+Save 'black-6-german' $dialog
+$text = New-Object System.Text.StringBuilder 64
+[Dlg]::GetDlgItemTextW($dialog, 14700, $text, 64) | Out-Null
+"the button in German: $text" | Out-Host
+if ("$text" -notin 'Mehr Optionen', 'Weniger Optionen') { throw "the button is not in German: $text" }
+$p.Kill(); $p.WaitForExit()
+Remove-ItemProperty HKCU:\Software\SnugZip Lang
 if ($namesFailed) { throw "the screen reader check failed for: $($namesFailed -join ', ')" }
 
 Remove-Item -Recurse -Force $data

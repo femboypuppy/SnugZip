@@ -8,6 +8,7 @@
 #include "SizeUnits.h"
 #include "SnugSettings.h"
 #include "Theme.h"
+#include "Words.h"
 #include "resource.h"
 
 using namespace NSnug;
@@ -36,13 +37,18 @@ bool CAppearancePage::OnInit()
   _theme.AddString(LangString(IDS_SNUG_THEME_SYSTEM));
   _theme.AddString(LangString(IDS_SNUG_THEME_LIGHT));
   _theme.AddString(LangString(IDS_SNUG_THEME_DARK));
-  _theme.AddString(LangString(IDS_SNUG_THEME_BLACK));
+  _theme.AddString(Tr("Black"));
   _theme.SetCurSel(st.Theme);
 
   _accent.Attach(GetItem(IDC_SNUG_ACCENT));
-  static const wchar_t * const kColors[1 + kNumAccents] = { L"Default", L"Blue", L"Green", L"Orange", L"Purple", L"Red", L"Pink" };
+  static const char * const kColors[1 + kNumAccents] = { "Default", "Blue", "Green", "Orange", "Purple", "Red", "Pink" };
   for (unsigned i = 0; i <= kNumAccents; i++)
-    _accent.AddString(kColors[i]);
+    _accent.AddString(Tr(kColors[i]));
+  {
+    UString s = Tr("Accent color");
+    s.Add_Colon();
+    SetItemText(IDT_SNUG_ACCENT, s);
+  }
   _accent.SetCurSel(st.Accent);
 
   AddUnits(_size, st.SizeUnit);

@@ -10,7 +10,7 @@ LIBS = $(LIBS) comctl32.lib htmlhelp.lib comdlg32.lib Mpr.lib Gdi32.lib
 CFLAGS = $(CFLAGS) -DZ7_DEVICE_FILE
 LFLAGS = $(LFLAGS) /DELAYLOAD:mpr.dll
 LFLAGS = $(LFLAGS) /DELAYLOAD:winhttp.dll
-LIBS = $(LIBS) delayimp.lib shlwapi.lib winhttp.lib gdiplus.lib oleacc.lib
+LIBS = $(LIBS) delayimp.lib shlwapi.lib winhttp.lib gdiplus.lib oleacc.lib winmm.lib shcore.lib runtimeobject.lib
 !ENDIF
 
 SNUG_OBJS = \
@@ -18,11 +18,13 @@ SNUG_OBJS = \
   $O\AppRegistration.obj \
   $O\ModernMenu.obj \
   $O\PreviewPane.obj \
+  $O\PreviewPdf.obj \
   $O\SettingsSheet.obj \
   $O\SizeUnits.obj \
   $O\SnugSettings.obj \
   $O\Theme.obj \
   $O\UpdateCheck.obj \
+  $O\Words.obj \
 
 FM_OBJS = \
   $O\App.obj \

@@ -5,8 +5,8 @@
 
 #define SNUG_VER_MAJOR 1
 #define SNUG_VER_MINOR 5
-#define SNUG_VER_PATCH 0
-#define SNUG_VERSION "1.5.0"
+#define SNUG_VER_PATCH 1
+#define SNUG_VERSION "1.5.1"
 
 #define SNUG_URL "https://github.com/femboypuppy/SnugZip"
 #define SNUG_UPSTREAM_URL "https://github.com/ip7z/7zip"

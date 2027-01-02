@@ -26,6 +26,7 @@
 #ifdef SNUGZIP
 #include "../SnugZip/PreviewPane.h"
 #include "../SnugZip/resource.h"
+#include "../SnugZip/Words.h"
 #endif
 
 using namespace NWindows;
@@ -388,6 +389,21 @@ void MyLoadMenu(bool needResetMenu)
   }
 }
 
+#ifdef SNUGZIP
+// 7-Zip's language files do not have these words
+static void SetItemWords(HMENU menu, UINT id, const char *words, const wchar_t *keys)
+{
+  UString s = NSnug::Tr(words);
+  s += keys;
+  MENUITEMINFOW info;
+  memset(&info, 0, sizeof(info));
+  info.cbSize = sizeof(info);
+  info.fMask = MIIM_STRING;
+  info.dwTypeData = s.Ptr_non_const();
+  ::SetMenuItemInfoW(menu, id, FALSE, &info);
+}
+#endif
+
 void OnMenuActivating(HWND /* hWnd */, HMENU hMenu, int position)
 {
   HMENU mainMenu =
@@ -438,6 +454,8 @@ void OnMenuActivating(HWND /* hWnd */, HMENU hMenu, int position)
     #ifdef SNUGZIP
     menu.CheckItemByID(IDM_VIEW_SNUG_PREVIEW, NSnug::IsPreviewOn());
     menu.EnableItem(IDM_VIEW_SNUG_SEARCH, MF_BYCOMMAND | (g_App.GetFocusedPanel().IsArcFolder() ? MF_ENABLED : MF_GRAYED));
+    SetItemWords(hMenu, IDM_VIEW_SNUG_PREVIEW, "Preview Pane", L"\tAlt+P");
+    SetItemWords(hMenu, IDM_VIEW_SNUG_SEARCH, "Search in Archive", L"\tCtrl+F");
     #endif
     menu.CheckItemByID(IDM_VIEW_ARCHIVE_TOOLBAR, g_App.ShowArchiveToolbar);
     menu.CheckItemByID(IDM_VIEW_STANDARD_TOOLBAR, g_App.ShowStandardToolbar);
@@ -903,6 +921,7 @@ bool OnMenuCommand(HWND hWnd, unsigned id)
       g_App.GetFocusedPanel().Refresh_StatusBar();
       break;
     case IDM_VIEW_SNUG_SEARCH:    g_App.GetFocusedPanel().SearchArchive(); break;
+    case IDM_VIEW_SNUG_PLAY:      NSnug::TogglePreviewSound(); break;
     #endif
     case IDM_VIEW_REFRESH:        g_App.RefreshView(); break;
     case IDM_VIEW_AUTO_REFRESH:   g_App.Change_AutoRefresh_Mode(); break;

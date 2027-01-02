@@ -8,6 +8,7 @@
 namespace Gdiplus { using std::min; using std::max; }
 #endif
 #include <gdiplus.h>
+#include <mmsystem.h>
 
 #include "../../../Common/Defs.h"
 #include "../../../Common/StringConvert.h"
@@ -20,7 +21,9 @@ namespace Gdiplus { using std::min; using std::max; }
 #include "../../../Windows/Registry.h"
 
 #include "PreviewPane.h"
+#include "PreviewPdf.h"
 #include "Theme.h"
+#include "Words.h"
 
 using namespace NWindows;
 using namespace NFile;
@@ -32,7 +35,7 @@ namespace NSnug {
 static LPCTSTR const kKeyPath = TEXT("Software\\SnugZip\\FM");
 static LPCTSTR const kPreview = TEXT("Preview");
 
-enum EKind { kKind_None, kKind_Picture, kKind_Text };
+enum EKind { kKind_None, kKind_Picture, kKind_Text, kKind_Pdf, kKind_Sound };
 
 static const UINT_PTR kTimer_Start = 1;  // not for every file while an arrow key is held
 static const UINT_PTR kTimer_Wait = 2;
@@ -40,10 +43,17 @@ static const UINT_PTR kTimer_Wait = 2;
 static const UInt64 kMaxPicture = (UInt64)1 << 25;
 static const UInt64 kMaxText = (UInt64)1 << 22;
 static const UInt32 kTextShown = 1 << 16;
+static const UInt64 kMaxSound = (UInt64)1 << 28;
+static const int kPlayId = 100;
 
 static int g_On = -1;
 static HWND g_Pane;
 static HWND g_Text;
+static HWND g_Play;
+static bool g_Sound;          // a sound is open
+static bool g_Playing;
+static unsigned g_Step;       // which of the inner archives is taken out
+static FString g_Current;     // the archive file that the next step reads
 static CPreviewItem g_Item;
 static EKind g_Kind;
 static UString g_Message;
@@ -96,6 +106,12 @@ static EKind KindOf(const UString &name)
   for (unsigned i = 0; i < Z7_ARRAY_SIZE(kTexts); i++)
     if (ext.IsEqualTo(kTexts[i]))
       return kKind_Text;
+  static const char * const kSounds[] = { "wav", "mp3", "wma", "mid", "midi", "m4a" };
+  for (unsigned i = 0; i < Z7_ARRAY_SIZE(kSounds); i++)
+    if (ext.IsEqualTo(kSounds[i]))
+      return kKind_Sound;
+  if (ext.IsEqualTo("pdf"))
+    return kKind_Pdf;
   return kKind_None;
 }
 
@@ -116,8 +132,35 @@ static void DeleteTemporary()
   }
 }
 
+static void SetPlaying(bool playing)
+{
+  g_Playing = playing;
+  ::SetWindowTextW(g_Play, Tr(playing ? "Stop" : "Play"));
+}
+
+static void CloseSound()
+{
+  if (g_Sound)
+    ::mciSendStringW(L"close snugsound", NULL, 0, NULL);
+  g_Sound = false;
+  g_Playing = false;
+  ::ShowWindow(g_Play, SW_HIDE);
+}
+
+void TogglePreviewSound()
+{
+  if (!g_Sound)
+    return;
+  if (g_Playing)
+    ::mciSendStringW(L"stop snugsound", NULL, 0, NULL);
+  else if (::mciSendStringW(L"play snugsound from 0 notify", NULL, 0, g_Pane) != 0)
+    return;
+  SetPlaying(!g_Playing);
+}
+
 static void Clear()
 {
+  CloseSound(); // before its file is deleted
   ::KillTimer(g_Pane, kTimer_Start);
   ::KillTimer(g_Pane, kTimer_Wait);
   DeleteTemporary();
@@ -139,11 +182,49 @@ static void ShowMessage(const wchar_t *message)
 // the file is read into memory, so it can be deleted at once
 static void Load(const FString &path)
 {
+  if (g_Kind == kKind_Sound)
+  {
+    UString command (L"open \"");
+    command += fs2us(path);
+    command += L"\" alias snugsound";
+    if (::mciSendStringW(command, NULL, 0, NULL) != 0)
+    {
+      command += L" type mpegvideo";
+      if (::mciSendStringW(command, NULL, 0, NULL) != 0)
+      {
+        ShowMessage(Tr("No preview"));
+        return;
+      }
+    }
+    g_Sound = true;
+    SetPlaying(false);
+    ::ShowWindow(g_Play, SW_SHOWNA);
+    return;
+  }
+  if (g_Kind == kKind_Pdf)
+  {
+    IStream *stream = RenderPdfPage(fs2us(path));
+    if (stream)
+    {
+      g_Image = Gdiplus::Image::FromStream(stream);
+      stream->Release();
+    }
+    if (!g_Image || g_Image->GetLastStatus() != Gdiplus::Ok)
+    {
+      delete g_Image;
+      g_Image = NULL;
+      ShowMessage(Tr("No preview"));
+      return;
+    }
+    ::InvalidateRect(g_Pane, NULL, TRUE);
+    return;
+  }
+
   NIO::CInFile file;
   UInt64 length = 0;
   if (!file.Open(path) || !file.GetLength(length) || length > kMaxPicture)
   {
-    ShowMessage(L"No preview");
+    ShowMessage(Tr("No preview"));
     return;
   }
   const UInt32 size = (g_Kind == kKind_Text && length > kTextShown) ? kTextShown : (UInt32)length;
@@ -195,7 +276,7 @@ static void Load(const FString &path)
     {
       delete g_Image;
       g_Image = NULL;
-      ShowMessage(L"No preview");
+      ShowMessage(Tr("No preview"));
       return;
     }
   }
@@ -224,6 +305,49 @@ static void AddArg(UString &line, const UString &arg)
 }
 
 
+static UString LeafName(const UString &path)
+{
+  int pos = path.ReverseFind(L'\\');
+  pos = MyMax(pos, path.ReverseFind(L'/'));
+  return path.Ptr((unsigned)(pos + 1));
+}
+
+static FString StepFolder()
+{
+  FString folder = g_Folder;
+  folder.Add_PathSepar();
+  folder.Add_UInt32(g_Step);
+  return folder;
+}
+
+// takes the next inner archive, or at last the file itself, out of the current archive
+static void RunStep()
+{
+  // 7z.exe does it in the background. "-p-" is an empty password: it never asks
+  const FString program = NDLL::GetModuleDirPrefix() + FTEXT("7z.exe");
+  UString line;
+  AddArg(line, fs2us(program));
+  line += " e -bd -y -spd -p-";
+  AddArg(line, UString("-o") + fs2us(StepFolder()));
+  line += " --";
+  AddArg(line, fs2us(g_Current));
+  AddArg(line, g_Step < g_Item.Inner.Size() ? g_Item.Inner[g_Step] : g_Item.Path);
+
+  STARTUPINFOW si;
+  memset(&si, 0, sizeof(si));
+  si.cb = sizeof(si);
+  PROCESS_INFORMATION pi;
+  if (!::CreateProcessW(fs2us(program), line.GetBuf(), NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
+  {
+    ShowMessage(Tr("No preview"));
+    return;
+  }
+  ::CloseHandle(pi.hThread);
+  g_Process = pi.hProcess;
+  ::SetTimer(g_Pane, kTimer_Wait, 50, NULL);
+}
+
+
 static void Start()
 {
   if (g_Item.Archive.IsEmpty())
@@ -240,29 +364,9 @@ static void Start()
   if (!NDir::CreateComplexDir(temp))
     return;
   g_Folder = temp;
-
-  // 7z.exe does it in the background. "-p-" is an empty password: it never asks
-  const FString program = NDLL::GetModuleDirPrefix() + FTEXT("7z.exe");
-  UString line;
-  AddArg(line, fs2us(program));
-  line += " e -bd -y -spd -p-";
-  AddArg(line, UString("-o") + fs2us(temp));
-  line += " --";
-  AddArg(line, g_Item.Archive);
-  AddArg(line, g_Item.Path);
-
-  STARTUPINFOW si;
-  memset(&si, 0, sizeof(si));
-  si.cb = sizeof(si);
-  PROCESS_INFORMATION pi;
-  if (!::CreateProcessW(fs2us(program), line.GetBuf(), NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
-  {
-    ShowMessage(L"No preview");
-    return;
-  }
-  ::CloseHandle(pi.hThread);
-  g_Process = pi.hProcess;
-  ::SetTimer(g_Pane, kTimer_Wait, 50, NULL);
+  g_Step = 0;
+  g_Current = us2fs(g_Item.Archive);
+  RunStep();
 }
 
 
@@ -275,15 +379,24 @@ static void Wait()
   ::GetExitCodeProcess(g_Process, &code);
   ::CloseHandle(g_Process);
   g_Process = NULL;
-  FString path = g_Folder;
+  const bool last = g_Step >= g_Item.Inner.Size();
+  FString path = StepFolder();
   path.Add_PathSepar();
-  path += us2fs(g_Item.Name);
+  path += us2fs(last ? g_Item.Name : LeafName(g_Item.Inner[g_Step]));
   NFind::CFileInfo info;
-  if (code == 0 && info.Find(path) && !info.IsDir())
-    Load(path);
+  if (code != 0 || !info.Find(path) || info.IsDir())
+    ShowMessage(Tr("No preview"));
+  else if (!last)
+  {
+    g_Current = path;
+    g_Step++;
+    RunStep();
+    return;
+  }
   else
-    ShowMessage(L"No preview");
-  DeleteTemporary();
+    Load(path);
+  if (!g_Sound) // a sound is played from its file
+    DeleteTemporary();
 }
 
 
@@ -350,9 +463,19 @@ static LRESULT CALLBACK PaneProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM 
       return 0;
     case WM_ERASEBKGND:
       return 1;
+    case WM_COMMAND:
+      if (LOWORD(wParam) == kPlayId)
+        TogglePreviewSound();
+      return 0;
+    case MM_MCINOTIFY:
+      if (wParam == MCI_NOTIFY_SUCCESSFUL && g_Playing)
+        SetPlaying(false);
+      return 0;
     case WM_SIZE:
     {
       const int gap = Scale(8);
+      ::MoveWindow(g_Play, MyMax(((int)LOWORD(lParam) - Scale(100)) / 2, gap), MyMax((int)HIWORD(lParam) / 2 - Scale(16), 0),
+          Scale(100), Scale(32), TRUE);
       ::MoveWindow(g_Text, gap, gap, MyMax((int)LOWORD(lParam) - gap * 2, 0),
           MyMax((int)HIWORD(lParam) - gap * 2 - Scale(40), 0), TRUE);
       return 0;
@@ -409,6 +532,9 @@ static void Create(HWND parent)
   g_Text = ::CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VSCROLL | WS_TABSTOP | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
       0, 0, 0, 0, g_Pane, NULL, g_hInstance, NULL);
   ::SendMessageW(g_Text, WM_SETFONT, (WPARAM)::GetStockObject(DEFAULT_GUI_FONT), FALSE);
+  g_Play = ::CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
+      0, 0, 0, 0, g_Pane, (HMENU)(INT_PTR)kPlayId, g_hInstance, NULL);
+  ::SendMessageW(g_Play, WM_SETFONT, (WPARAM)::GetStockObject(DEFAULT_GUI_FONT), FALSE);
   ThemeWindow(g_Pane);
 }
 
@@ -436,17 +562,22 @@ void ShowPreview(const CPreviewItem &item)
 {
   if (!g_Pane || !IsPreviewOn())
     return;
-  if (item.Name == g_Item.Name && item.Path == g_Item.Path && item.Archive == g_Item.Archive && item.Size == g_Item.Size)
+  bool same = item.Name == g_Item.Name && item.Path == g_Item.Path && item.Archive == g_Item.Archive
+      && item.Size == g_Item.Size && item.Inner.Size() == g_Item.Inner.Size();
+  for (unsigned i = 0; same && i < item.Inner.Size(); i++)
+    same = item.Inner[i] == g_Item.Inner[i];
+  if (same)
     return;
   Clear();
   g_Item = item;
   g_Kind = KindOf(item.Name);
   if (!item.Name.IsEmpty())
   {
-    if (g_Kind == kKind_None || item.Size > (g_Kind == kKind_Picture ? kMaxPicture : kMaxText))
-      g_Message = L"No preview";
+    const UInt64 maxSize = g_Kind == kKind_Text ? kMaxText : g_Kind == kKind_Sound ? kMaxSound : kMaxPicture;
+    if (g_Kind == kKind_None || item.Size > maxSize)
+      g_Message = Tr("No preview");
     else if (item.Encrypted)
-      g_Message = L"This file needs a password";
+      g_Message = Tr("This file needs a password");
     else
       ::SetTimer(g_Pane, kTimer_Start, 200, NULL);
   }

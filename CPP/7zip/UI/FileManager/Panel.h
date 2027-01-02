@@ -339,7 +339,10 @@ public:
   UString _search;          // only names with this text are shown
   UString _searchFolder;    // the search ends in another folder
   bool _flatBeforeSearch;
-  void SearchArchive();
+  HWND _searchBox;          // above the list, in archives only
+  void SearchArchive();     // puts the keyboard into the search box
+  void ApplySearch();
+  void UpdateSearchBox();
   void UpdatePreview();
   #endif
   bool _selectionIsDefined;

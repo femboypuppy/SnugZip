@@ -2,6 +2,15 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
+## [1.5.1]
+
+### Added
+- The words that 1.5.0 added ("More options", the search box, the colors and more) in 17 languages.
+- Windows: a search box above the list, inside archives. It searches while you type.
+- Windows: the preview pane shows the first page of PDF files and plays sound (Ctrl+P).
+- Windows: preview also works in an archive inside of an archive.
+- Linux: the window remembers its columns and whether it was maximized.
+
 ## [1.5.0]
 
 ### Added

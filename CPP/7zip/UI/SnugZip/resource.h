@@ -53,6 +53,7 @@
 // the menu of the file manager
 #define IDM_VIEW_SNUG_PREVIEW  790
 #define IDM_VIEW_SNUG_SEARCH   791
+#define IDM_VIEW_SNUG_PLAY     792
 
 #define IDB_SNUG_ABOUT_WEB     14600
 #define IDT_SNUG_ABOUT_FORK    14601

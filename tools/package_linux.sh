@@ -33,8 +33,8 @@ cp "$root/DOC/copying.txt" LGPL-2.1.txt
 cp "$root/DOC/unRarLicense.txt" .
 cp "$root/packaging/linux/snugzip.desktop" "$root"/packaging/linux/dolphin-*.desktop "$root/packaging/linux/snugzip-nautilus.py" .
 cp "$root/assets/logo.png" snugzip.png
-# the translations of 7-Zip
-cp -R "$root/packaging/Lang" .
+# the translations of 7-Zip, and of the words that only SnugZip has
+cp -R "$root/packaging/Lang" "$root/packaging/SnugLang" .
 cd ..
 tar --owner=0 --group=0 -czf "$root/dist/release/$name.tar.gz" "$name"
 
