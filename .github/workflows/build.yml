@@ -233,6 +233,16 @@ jobs:
         if: always() && matrix.os == 'windows-2025'
         shell: pwsh
         run: |
+          Add-Type 'using System.Runtime.InteropServices; using System.Text; public class Mci { [DllImport("winmm.dll", CharSet = CharSet.Unicode)] public static extern int mciSendStringW(string c, StringBuilder r, int n, System.IntPtr h); [DllImport("winmm.dll", CharSet = CharSet.Unicode)] public static extern bool mciGetErrorStringW(int e, StringBuilder r, int n); [DllImport("winmm.dll")] public static extern int waveOutGetNumDevs(); }'
+          $w = [IO.BinaryWriter]::new([IO.File]::Create("$env:TEMP\t.wav"))
+          $w.Write([char[]]'RIFF'); $w.Write([int]8036); $w.Write([char[]]'WAVEfmt '); $w.Write([int]16)
+          $w.Write([int16]1); $w.Write([int16]1); $w.Write([int]8000); $w.Write([int]8000); $w.Write([int16]1); $w.Write([int16]8)
+          $w.Write([char[]]'data'); $w.Write([int]8000); $w.Write([byte[]]::new(8000)); $w.Close()
+          "SOUND devices: $([Mci]::waveOutGetNumDevs())"
+          foreach ($cmd in "open `"$env:TEMP\t.wav`" alias a", "close a", "open `"$env:TEMP\t.wav`" alias b type mpegvideo", "play b", "close b") {
+            $e = [Mci]::mciSendStringW($cmd, $null, 0, 0); $t = [Text.StringBuilder]::new(200); [void][Mci]::mciGetErrorStringW($e, $t, 200)
+            "SOUND $cmd -> $e $t"
+          }
           Add-Type -AssemblyName System.Drawing
           $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq image/jpeg
           $q = New-Object System.Drawing.Imaging.EncoderParameters 1

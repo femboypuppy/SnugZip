@@ -191,6 +191,12 @@ HRESULT CPanel::Create(HWND mainWindow, HWND parentWindow, UINT id,
 LRESULT CPanel::OnMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
   // g_NumMessages++;
+  #ifdef SNUGZIP
+  // without this the search box stays white in the dark theme
+  LRESULT colors;
+  if (message == WM_CTLCOLOREDIT && (HWND)lParam == _searchBox && NSnug::EditColors(wParam, lParam, colors))
+    return colors;
+  #endif
   switch (message)
   {
     case kShiftSelectMessage:

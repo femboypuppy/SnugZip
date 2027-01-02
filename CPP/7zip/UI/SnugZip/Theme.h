@@ -51,6 +51,8 @@ void ThemeCurrentThread();
 
 // Applies the theme to the window and all its child windows. It can be called again.
 void ThemeWindow(HWND hwnd);
+// colors of an edit box in a window that is not a dialog: call it for WM_CTLCOLOREDIT
+bool EditColors(WPARAM wParam, LPARAM lParam, LRESULT &result);
 
 // the main window: title bar and menu bar
 void ThemeFrame(HWND hwnd);
