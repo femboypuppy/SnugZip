@@ -64,6 +64,7 @@ Not in the Linux window yet:
 - **Dark, light and black theme** in all windows, with a choice of highlight colors. It follows Windows, or you choose.
 - **Preview pane** (Alt+P): see a picture, a text file or the first page of a PDF next to the list, and play sound (Ctrl+P).
 - **Search inside archives** (Ctrl+F): type in the box above the list to find a file by a part of its name, also deep in folders.
+- **Safety warnings:** SnugZip asks before it extracts an archive that is far bigger than it looks, or programs named like documents. New archives show how strong the password is and can be checked right after.
 - **Simple "Add to archive"**: name, format and password. The other settings are behind "More options".
 - **New toolbar and icons** that stay sharp on high-resolution displays.
 - **Windows 11 context menu**: SnugZip is in the first level, not behind "Show more options".
