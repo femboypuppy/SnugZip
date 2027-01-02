@@ -14,13 +14,12 @@
 #include <roapi.h>
 #include <shcore.h>
 #include <windows.data.pdf.h>
+#include <winstring.h>
 #include <wrl/client.h>
-#include <wrl/wrappers/corewrappers.h>
 
 #include "PreviewPdf.h"
 
 using Microsoft::WRL::ComPtr;
-using Microsoft::WRL::Wrappers::HStringReference;
 namespace AWF = ABI::Windows::Foundation;
 namespace Pdf = ABI::Windows::Data::Pdf;
 namespace Streams = ABI::Windows::Storage::Streams;
@@ -58,8 +57,12 @@ static void Render(CRender &render)
   ComPtr<Pdf::IPdfPage> page;
   ComPtr<AWF::IAsyncAction> draw;
   ComPtr<IStream> memory;
-  if (FAILED(::CreateRandomAccessStreamOnFile(render.Path, 0 /* read */, IID_PPV_ARGS(&file)))
-      || FAILED(::RoGetActivationFactory(HStringReference(RuntimeClass_Windows_Data_Pdf_PdfDocument).Get(), IID_PPV_ARGS(&documents)))
+  HSTRING_HEADER header;
+  HSTRING name = NULL;
+  const wchar_t *className = RuntimeClass_Windows_Data_Pdf_PdfDocument;
+  if (FAILED(::WindowsCreateStringReference(className, (UINT32)wcslen(className), &header, &name))
+      || FAILED(::CreateRandomAccessStreamOnFile(render.Path, 0 /* read */, IID_PPV_ARGS(&file)))
+      || FAILED(::RoGetActivationFactory(name, IID_PPV_ARGS(&documents)))
       || FAILED(documents->LoadFromStreamAsync(file.Get(), &load))
       || !Wait(load.Get())
       || FAILED(load->GetResults(&document)) || !document
