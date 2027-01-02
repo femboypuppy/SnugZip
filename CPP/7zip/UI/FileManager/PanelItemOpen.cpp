@@ -34,6 +34,9 @@
 
 #include "resource.h"
 
+#ifdef SNUGZIP
+#include "../SnugZip/Safety.h"
+#endif
 using namespace NWindows;
 using namespace NSynchronization;
 using namespace NFile;
@@ -939,6 +942,11 @@ bool CPanel::IsVirus_Message(const UString &name)
   }
   #endif
   
+  #ifdef SNUGZIP
+  if (NSnug::IsDisguisedName(name)) // "photo.jpg.exe"
+    isVirus = true;
+  #endif
+
   if (!isVirus)
     return false;
 

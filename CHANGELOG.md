@@ -2,6 +2,18 @@
 
 SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip itself are in [DOC/src-history.txt](DOC/src-history.txt).
 
+## [1.6.0]
+
+### Added
+- A warning before an archive is extracted that unpacks to far more than its size, or does not fit on the disk.
+- A warning before programs that are named like documents (`photo.jpg.exe`) are extracted.
+- New archives: the strength of the password, and a button that suggests a strong one.
+- New archives: "Check the archive afterwards".
+- Linux: a Flatpak package, as a file on the releases page.
+
+### Changed
+- Windows: extracted files now keep the "from the internet" mark of their archive, unless you turn it off in Settings.
+
 ## [1.5.1]
 
 ### Added

@@ -1,0 +1,64 @@
+# The Flatpak package of SnugZip, for the file on the releases page. CI builds it, see BUILD.md
+id: io.github.femboypuppy.SnugZip
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: snugzip
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  # only for the notice of a new version
+  - --share=network
+  # an archive manager reads and writes wherever the files of the user are
+  - --filesystem=host
+cleanup:
+  - /include
+  - /lib/pkgconfig
+modules:
+  # pdftoppm draws the pages in the preview of a PDF file
+  - name: poppler
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DENABLE_UTILS=ON
+      # not lib64: only /app/lib is searched when a program starts
+      - -DCMAKE_INSTALL_LIBDIR=lib
+      - -DENABLE_CPP=OFF
+      - -DENABLE_GLIB=OFF
+      - -DENABLE_QT5=OFF
+      - -DENABLE_QT6=OFF
+      - -DENABLE_BOOST=OFF
+      - -DENABLE_NSS3=OFF
+      - -DENABLE_GPGME=OFF
+      - -DENABLE_LIBCURL=OFF
+      - -DBUILD_GTK_TESTS=OFF
+      - -DBUILD_CPP_TESTS=OFF
+      - -DBUILD_MANUAL_TESTS=OFF
+    post-install:
+      - find /app/bin -name 'pdf*' ! -name pdftoppm -delete
+    sources:
+      - type: archive
+        url: https://poppler.freedesktop.org/poppler-25.03.0.tar.xz
+        sha256: 97da4ff88517a6bbd729529f195f85c8d7a0c3bb4a3d57cb0c685cbb052fe837
+  - name: snugzip
+    buildsystem: simple
+    build-commands:
+      # without -Werror: the compiler of the runtime is newer than the ones that the code was checked with
+      - make -C CPP/7zip/Bundles/Alone2 -j$FLATPAK_BUILDER_N_JOBS -f ../../cmpl_gcc.mak O="$PWD/o" CFLAGS_WARN_WALL='-Wall -Wextra'
+      - cmake -S CPP/7zip/UI/SnugZipQt -B qt -DCMAKE_BUILD_TYPE=Release
+      - cmake --build qt -j$FLATPAK_BUILDER_N_JOBS --target snugzip
+      - install -Dm755 qt/snugzip /app/bin/snugzip
+      - install -Dm755 o/7zz /app/bin/snugz
+      - mkdir -p /app/share/applications
+      - sed -e 's|^Exec=.*|Exec=snugzip %f|' -e 's|^Icon=.*|Icon=io.github.femboypuppy.SnugZip|' -e 's|^StartupWMClass=.*|StartupWMClass=io.github.femboypuppy.SnugZip|' packaging/linux/snugzip.desktop > /app/share/applications/io.github.femboypuppy.SnugZip.desktop
+      - install -Dm644 assets/logo.png /app/share/icons/hicolor/256x256/apps/io.github.femboypuppy.SnugZip.png
+      - install -Dm644 -t /app/share/metainfo packaging/linux/flatpak/io.github.femboypuppy.SnugZip.metainfo.xml
+      - install -Dm644 -t /app/share/snugzip/Lang packaging/Lang/*
+      - install -Dm644 -t /app/share/snugzip/SnugLang packaging/SnugLang/*
+      - install -Dm644 -t /app/share/licenses/io.github.femboypuppy.SnugZip LICENSE THIRD_PARTY_NOTICES.md DOC/copying.txt DOC/unRarLicense.txt
+    sources:
+      - type: dir
+        path: ../../..

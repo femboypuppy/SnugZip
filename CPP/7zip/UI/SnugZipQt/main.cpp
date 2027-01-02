@@ -3,6 +3,7 @@
 
 #include "Engine.h"
 #include "Lang.h"
+#include "Safety.h"
 #include "Preview.h"
 #include "../SnugZip/Version.h"
 
@@ -40,6 +41,8 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
+#include <QStandardPaths>
+#include <QStorageInfo>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -72,7 +75,16 @@ static const int kEntryRole = Qt::UserRole + 3;   // the number in the list of a
 // one for all windows: a window can show an archive that another one extracted
 static QTemporaryDir &temporaryRoot()
 {
-  static QTemporaryDir dir;
+  // in a Flatpak other programs do not see /tmp, but they see the cache folder
+  static const QString base = []
+  {
+    if (!qEnvironmentVariableIsSet("FLATPAK_ID"))
+      return QDir::tempPath();
+    const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    QDir().mkpath(cache);
+    return cache;
+  }();
+  static QTemporaryDir dir(base + "/SnugZip-XXXXXX");
   return dir;
 }
 
@@ -248,6 +260,7 @@ private:
   void add(const QStringList &files, const QString &folder);
   void remove();
   void test();
+  bool isSafeToExtract(const QStringList &selected, const QString &folder);
   void sizeMenu(const QPoint &point);
   void updateActions();
   void search(const QString &text);
@@ -959,6 +972,8 @@ void Window::openFile(const QString &path)
     QMessageBox::information(this, "SnugZip", "SnugZip does not open this file directly. Extract it first.");
     return;
   }
+  if (Safety::isDisguisedName(path) && !isSafeToExtract({ path }, temporaryRoot().path()))
+    return;
   if (!hasRightPassword())
     return;
   const QString root = temporaryFolder();
@@ -998,7 +1013,8 @@ void Window::dragOut()
     return;
   if (selected != _dragged)
   {
-    if (!hasRightPassword())
+    // a question takes the mouse away, and then the user drags again
+    if (!isSafeToExtract(selected, temporaryRoot().path()) || !hasRightPassword())
       return;
     const QString root = temporaryFolder();
     QStringList names = { _source };
@@ -1086,6 +1102,64 @@ void Window::closeEvent(QCloseEvent *event)
 }
 
 
+// asks about a huge archive, too little space, and programs that look like documents
+bool Window::isSafeToExtract(const QStringList &selected, const QString &folder)
+{
+  qint64 size = 0;
+  QStringList disguised;
+  for (const Engine::Entry &e : std::as_const(_entries))
+  {
+    bool wanted = selected.isEmpty();
+    for (const QString &s : selected)
+      wanted = wanted || e.path == s || e.path.startsWith(s + '/');
+    if (!wanted || e.dir)
+      continue;
+    size += e.size;
+    if (disguised.size() < 5 && Safety::isDisguisedName(e.path))
+      disguised << QString(e.path).replace(QChar(0x202E), "[RLO]");
+  }
+  const auto ask = [this](const QString &question)
+  {
+    // not QMessageBox: with the theme of Plasma, Enter did not press the button that was set for it
+    QDialog box(this);
+    box.setWindowTitle("SnugZip");
+    auto *icon = new QLabel;
+    icon->setPixmap(box.style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(48, 48));
+    auto *label = new QLabel(question + "\n\n" + text("Extract it anyway?"));
+    label->setTextFormat(Qt::PlainText); // the names come from the archive
+    label->setWordWrap(true);
+    label->setMinimumWidth(360);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Yes | QDialogButtonBox::No);
+    buttons->button(QDialogButtonBox::Yes)->setAutoDefault(false); // Enter never means "Yes"
+    buttons->button(QDialogButtonBox::No)->setDefault(true);
+    connect(buttons, &QDialogButtonBox::clicked, &box, [&box, buttons](QAbstractButton *button)
+    {
+      box.done(buttons->standardButton(button) == QDialogButtonBox::Yes ? QDialog::Accepted : QDialog::Rejected);
+    });
+    auto *row = new QHBoxLayout;
+    row->addWidget(icon, 0, Qt::AlignTop);
+    row->addWidget(label, 1);
+    auto *layout = new QVBoxLayout(&box);
+    layout->addLayout(row);
+    layout->addWidget(buttons);
+    buttons->button(QDialogButtonBox::No)->setFocus();
+    return box.exec() == QDialog::Accepted;
+  };
+  // the folder may not be there yet
+  QFileInfo there(folder);
+  while (!there.exists() && !there.isRoot())
+    there.setFile(there.absolutePath());
+  const qint64 free = QStorageInfo(there.absoluteFilePath()).bytesAvailable();
+  const bool full = free >= 0 && size > free;
+  if ((full || Safety::isHuge(size, QFileInfo(_archive).size()))
+      && !ask(text(full ? "There is not enough free space for this." : "This archive unpacks to much more than its size.")
+          + "\n" + QLocale().formattedDataSize(size)))
+    return false;
+  return disguised.isEmpty()
+      || ask(text("These are programs, but they are named like documents:") + "\n\n" + disguised.join('\n'));
+}
+
+
 void Window::extract()
 {
   QStringList selected = selectedPaths();
@@ -1138,7 +1212,7 @@ void Window::extract()
     QSettings().remove("extract/folder");
 
   const QString target = QDir(destination->text()).absoluteFilePath(subfolder->isChecked() ? name : ".");
-  if (!hasRightPassword())
+  if (!isSafeToExtract(selected, target) || !hasRightPassword())
     return;
   if (!QDir().mkpath(target))
   {
@@ -1218,9 +1292,9 @@ void Window::extract()
 // into a new folder next to the archive. An archive with one file or folder needs no new folder
 bool Window::extractHere()
 {
-  if (!hasRightPassword())
-    return false;
   const QFileInfo info(_archive);
+  if (!isSafeToExtract({}, info.absolutePath()) || !hasRightPassword())
+    return false;
   QTemporaryDir stage(info.absolutePath() + "/.snugzip-XXXXXX");
   if (!stage.isValid())
   {
@@ -1286,7 +1360,14 @@ void Window::create(const QStringList &files)
   password->setEchoMode(QLineEdit::Password);
   form->addRow(text("&Password:", "Password"), password);
   auto *show = new QCheckBox(text("Show password", "&Show password"));
-  form->addRow(show);
+  auto *strength = new QLabel;
+  auto *suggest = new QPushButton(text("Suggest"));
+  suggest->setAutoDefault(false);
+  auto *showRow = new QHBoxLayout;
+  showRow->addWidget(show);
+  showRow->addWidget(strength, 1, Qt::AlignRight);
+  showRow->addWidget(suggest);
+  form->addRow(showRow);
   // what most people do not need to change is behind a button
   auto *more = new QPushButton(text("&More options", "More options"));
   more->setCheckable(true);
@@ -1307,6 +1388,9 @@ void Window::create(const QStringList &files)
   expertForm->addRow(hideNames);
   form->addRow(expert);
   expert->hide();
+  auto *verify = new QCheckBox(text("Check the archive afterwards"));
+  verify->setChecked(QSettings().value("new/check", false).toBool());
+  form->addRow(verify);
   connect(more, &QPushButton::toggled, &dialog, [&](bool on) { expert->setVisible(on); dialog.adjustSize(); });
   format->setCurrentText(QSettings().value("new/format", "7z").toString());
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
@@ -1329,6 +1413,10 @@ void Window::create(const QStringList &files)
     hideNames->setEnabled(format->currentText() == "7z" && !password->text().isEmpty());
     const QString type = format->currentText();
     password->setEnabled(!type.startsWith("tar"));
+    suggest->setEnabled(password->isEnabled());
+    static const char * const words[] = { "Weak", "Fair", "Good", "Strong" };
+    strength->setText(password->text().isEmpty() || !password->isEnabled()
+        ? QString() : text(words[Safety::passwordStrength(password->text())]));
     level->setEnabled(type != "tar");
     buttons->button(QDialogButtonBox::Ok)->setEnabled(items->count() && !archive->text().isEmpty());
   };
@@ -1360,6 +1448,11 @@ void Window::create(const QStringList &files)
     update();
   });
   connect(password, &QLineEdit::textChanged, &dialog, update);
+  connect(suggest, &QPushButton::clicked, &dialog, [&]
+  {
+    show->setChecked(true); // it has to be seen, to be written down
+    password->setText(Safety::suggestPassword());
+  });
   connect(archive, &QLineEdit::textChanged, &dialog, update);
   connect(show, &QCheckBox::toggled, &dialog, [&](bool on) { password->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password); });
   connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -1384,6 +1477,7 @@ void Window::create(const QStringList &files)
   settings.setValue("new/format", type);
   settings.setValue("new/level", level->currentIndex());
   settings.setValue("new/hideNames", hideNames->isChecked());
+  settings.setValue("new/check", verify->isChecked());
   const QString folder = QFileInfo(path).absolutePath();
   if (folder != usual)
     settings.setValue("new/folder", folder);
@@ -1425,6 +1519,12 @@ void Window::create(const QStringList &files)
       result = run("Compressing " + inner, { "a", "-t" + packer, level->currentData().toString() }, { part, names[0] });
   }
   if (result != Result::Ok)
+  {
+    QFile::remove(part);
+    return;
+  }
+  // before it replaces an old archive
+  if (verify->isChecked() && run("Testing " + QFileInfo(path).fileName(), { "t" }, { part }, secret) != Result::Ok)
   {
     QFile::remove(part);
     return;
@@ -1539,8 +1639,9 @@ int main(int argc, char **argv)
   QApplication app(argc, argv);
   app.setApplicationName("SnugZip");
   app.setOrganizationName("SnugZip");
-  app.setDesktopFileName("snugzip");
-  app.setWindowIcon(QIcon::fromTheme("snugzip", QIcon(app.applicationDirPath() + "/snugzip.png")));
+  const QString id = qEnvironmentVariable("FLATPAK_ID", "snugzip");
+  app.setDesktopFileName(id);
+  app.setWindowIcon(QIcon::fromTheme(id, QIcon(app.applicationDirPath() + "/snugzip.png")));
   // next to the program in the .tar.gz, in "share" in the packages
   QString words = app.applicationDirPath() + "/Lang"; // SnugLang is next to it
   if (!QFileInfo(words).isDir())

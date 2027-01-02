@@ -1,4 +1,5 @@
 // Extract.cpp
+// Modified for SnugZip, 2027-01-02. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -32,6 +33,30 @@ static void SetErrorMessage(const char *message,
   s += fs2us(path);
 }
 
+
+#ifdef SNUGZIP
+#include "../../../Common/Wildcard.h"
+#include "../SnugZip/Safety.h"
+
+CExtractCheck g_ExtractCheck = NULL;
+
+static bool IsSafeToExtract(const CArc &arc, const CRecordVector<UInt32> &indices, UInt64 packSize, const FString &outDir)
+{
+  UInt64 size = 0;
+  UStringVector disguised;
+  UString path;
+  FOR_VECTOR (i, indices)
+  {
+    NWindows::NCOM::CPropVariant prop;
+    UInt64 v;
+    if (arc.Archive->GetProperty(indices[i], kpidSize, &prop) == S_OK && ConvertPropVariantToUInt64(prop, v))
+      size += v;
+    if (arc.GetItem_Path2(indices[i], path) == S_OK && NSnug::IsDisguisedName(path))
+      disguised.Add(path);
+  }
+  return g_ExtractCheck(size, packSize, fs2us(outDir), disguised);
+}
+#endif
 
 static HRESULT DecompressArchive(
     CCodecs *codecs,
@@ -191,6 +216,13 @@ static HRESULT DecompressArchive(
   // GetCorrectFullFsPath doesn't like "..".
   // outDir.TrimRight();
   // outDir = GetCorrectFullFsPath(outDir);
+  #endif
+
+  #ifdef SNUGZIP
+  // before anything is written: a huge archive, or programs that look like documents
+  if (g_ExtractCheck && !options.TestMode && !options.StdInMode && !options.StdOutMode
+      && !IsSafeToExtract(arc, realIndices, packSize, outDir))
+    return E_ABORT;
   #endif
 
   if (outDir.IsEmpty())

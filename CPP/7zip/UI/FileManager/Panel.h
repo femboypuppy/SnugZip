@@ -705,6 +705,10 @@ public:
   bool IsFSDrivesFolder() const;
   bool IsAltStreamsFolder() const;
   bool IsArcFolder() const;
+  #ifdef SNUGZIP
+  // asks about a huge or odd selection of an archive. false: do not copy it out
+  bool IsSafeToCopy(const CRecordVector<UInt32> &indices, const UString &folder);
+  #endif
   bool IsHashFolder() const;
   
   /*

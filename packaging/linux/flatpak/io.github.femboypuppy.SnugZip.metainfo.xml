@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.femboypuppy.SnugZip</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-UnRAR</project_license>
+  <name>SnugZip</name>
+  <summary>Open, make and extract archives</summary>
+  <description>
+    <p>An unofficial fork of 7-Zip: its compression, with a window made with Qt 6.</p>
+  </description>
+  <developer id="io.github.femboypuppy">
+    <name>femboypuppy</name>
+  </developer>
+  <launchable type="desktop-id">io.github.femboypuppy.SnugZip.desktop</launchable>
+  <url type="homepage">https://github.com/femboypuppy/SnugZip</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.6.0" date="2027-01-02"/>
+  </releases>
+</component>

@@ -32,6 +32,8 @@ jobs:
           ./size_units
       - name: Version numbers
         run: |
+          version=$(sed -n 's/^#define SNUG_VERSION "\(.*\)"/\1/p' CPP/7zip/UI/SnugZip/SnugZip.h)
+          grep -q "<release version=\"$version\"" packaging/linux/flatpak/*.metainfo.xml
           g++ -std=c++11 -Wall -Wextra -Werror -o version tests/version_test.cpp
           ./version
       - name: Menu of Nautilus
@@ -133,6 +135,40 @@ jobs:
           name: screenshots-linux-${{ matrix.arch }}
           path: linux*.png
           if-no-files-found: ignore
+
+  flatpak:
+    name: Flatpak ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: x64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flatpak and a screen
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends flatpak flatpak-builder elfutils xvfb xauth xdotool dbus-daemon
+          # Ubuntu 24.04 does not let the sandbox of the build start without this
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build the package
+        run: |
+          version=$(sed -n 's/^#define SNUG_VERSION "\(.*\)"/\1/p' CPP/7zip/UI/SnugZip/SnugZip.h)
+          flatpak-builder --user --install-deps-from=flathub --repo=repo build packaging/linux/flatpak/io.github.femboypuppy.SnugZip.yml
+          mkdir -p dist/release
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo \
+            "dist/release/SnugZip-$version-linux-${{ matrix.arch }}.flatpak" io.github.femboypuppy.SnugZip
+      - name: Test
+        run: dbus-run-session -- xvfb-run -a tests/flatpak.sh dist/release/*.flatpak
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SnugZip-flatpak-${{ matrix.arch }}
+          path: dist/release/*
+          if-no-files-found: error
 
   # on systems with nothing installed, so the packages must name all that they need
   test-packages:

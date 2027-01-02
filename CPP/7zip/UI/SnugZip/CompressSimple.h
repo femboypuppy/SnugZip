@@ -8,6 +8,9 @@ namespace NSnug {
 // call it at the end of OnInit() of the "Add to archive" dialog
 void SimpleCompressDialog(HWND dialog);
 
+// "Check the archive afterwards" is ticked
+bool IsCheckAfterCompress();
+
 }
 
 #endif

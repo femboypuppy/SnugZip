@@ -476,3 +476,31 @@ void CPanel::CopyFromNoAsk(bool moveMode, const UStringVector &filePaths)
   disableNotify.Restore();
   SetFocusToList();
 }
+
+#ifdef SNUGZIP
+#include "../../../Windows/FileFind.h"
+#include "../SnugZip/Safety.h"
+
+bool CPanel::IsSafeToCopy(const CRecordVector<UInt32> &indices, const UString &folder)
+{
+  if (!IsArcFolder() || _parentFolders.IsEmpty())
+    return true;
+  UInt64 size = 0;
+  UStringVector disguised;
+  // shortcut: names inside of selected folders are not looked at, walk the folders if that is not enough
+  FOR_VECTOR (i, indices)
+  {
+    size += GetItemSize(indices[i]);
+    const UString name = GetItemName(indices[i]);
+    if (NSnug::IsDisguisedName(name))
+      disguised.Add(name);
+  }
+  // the archive file on the disk. The ones after it are only in memory
+  unsigned first = _parentFolders.Size() - 1;
+  while (first != 0 && _parentFolders[first].IsVirtual)
+    first--;
+  NWindows::NFile::NFind::CFileInfo info;
+  const UInt64 packed = info.Find(_parentFolders[first].FilePath) ? info.Size : size;
+  return NSnug::AskBeforeExtract(size, packed, folder, disguised);
+}
+#endif

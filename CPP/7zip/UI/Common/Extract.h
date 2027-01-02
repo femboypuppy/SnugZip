@@ -1,4 +1,5 @@
 // Extract.h
+// Modified for SnugZip, 2027-01-02. See MODIFICATIONS.md
 
 #ifndef ZIP7_INC_EXTRACT_H
 #define ZIP7_INC_EXTRACT_H
@@ -81,6 +82,12 @@ struct CExtractOptions: public CExtractOptionsBase
       TestMode(false)
       {}
 };
+
+#ifdef SNUGZIP
+// 7zG sets it: asks the user before files are written. false stops
+typedef bool (*CExtractCheck)(UInt64 unpacked, UInt64 packed, const wchar_t *folder, const UStringVector &disguised);
+extern CExtractCheck g_ExtractCheck;
+#endif
 
 struct CDecompressStat
 {
