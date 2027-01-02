@@ -153,7 +153,8 @@ UString SuggestPassword()
       s.Empty();
       break;
     }
-    if (b < 256 - 256 % num) // every letter as often as the others
+    // every letter as often as the others. None twice: a repeated one counts for less in PasswordStrength
+    if (b < 256 - 256 % num && s.Find((wchar_t)k[b % num]) < 0)
       s.Add_Char(k[b % num]);
   }
   ::CryptReleaseContext(provider, 0);

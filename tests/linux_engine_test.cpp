@@ -128,7 +128,7 @@ int main(int argc, char **argv)
   CHECK(Safety::passwordStrength("abc") == 0 && Safety::passwordStrength("aaaaaaaaaaaaaaaa") == 0);
   CHECK(Safety::passwordStrength("Password123456") == 0);
   const QString suggested = Safety::suggestPassword();
-  CHECK(suggested.size() == 16 && Safety::passwordStrength(suggested) >= 2 && suggested != Safety::suggestPassword());
+  CHECK(suggested.size() == 16 && Safety::passwordStrength(suggested) == 3 && suggested != Safety::suggestPassword());
   Lang::load(qEnvironmentVariable("LANG_FILES"), { "en-US" });
   CHECK(Lang::text("&Open") == "&Open");
 

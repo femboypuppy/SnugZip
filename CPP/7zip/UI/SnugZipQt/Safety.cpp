@@ -57,8 +57,13 @@ QString suggestPassword()
   // without the letters and digits that look alike
   static const QString letters = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   QString password;
-  for (int i = 0; i < 16; i++)
-    password += letters[QRandomGenerator::system()->bounded(int(letters.size()))];
+  // none twice: a repeated one counts for less in passwordStrength
+  while (password.size() < 16)
+  {
+    const QChar c = letters[QRandomGenerator::system()->bounded(int(letters.size()))];
+    if (!password.contains(c))
+      password += c;
+  }
   return password;
 }
 

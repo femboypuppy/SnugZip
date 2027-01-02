@@ -304,7 +304,7 @@ if ($r.B - $r.T -le $simple) { throw 'More options does not make the window bigg
 $text = New-Object System.Text.StringBuilder 64
 [Dlg]::GetDlgItemTextW($dialog, 14701, $text, 64) | Out-Null
 "strength of the suggested password: $text" | Out-Host
-if ("$text" -notin 'Good', 'Strong') { throw "the suggested password is not strong: $text" }
+if ("$text" -ne 'Strong') { throw "the suggested password is not strong: $text" }
 Save 'black-5-password' $dialog
 [Dlg]::SendMessageW([Dlg]::GetDlgItem($dialog, 14703), 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
 [Dlg]::SendMessageW([Dlg]::GetDlgItem($dialog, 1), 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null

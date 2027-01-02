@@ -24,6 +24,8 @@ modules:
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DENABLE_UTILS=ON
+      # not lib64: only /app/lib is searched when a program starts
+      - -DCMAKE_INSTALL_LIBDIR=lib
       - -DENABLE_CPP=OFF
       - -DENABLE_GLIB=OFF
       - -DENABLE_QT5=OFF
