@@ -30,6 +30,7 @@ For Linux:
 |---|---|
 | `SnugZip-…-linux-x64.deb` | Debian, Ubuntu, Mint and others with `apt` |
 | `SnugZip-…-linux-x64.rpm` | Fedora and others with `dnf` |
+| `SnugZip-…-linux-x64.flatpak` | Systems with Flatpak: `flatpak install --user SnugZip-…-linux-x64.flatpak`. It adds no entries to the menus of the file manager, and does not update itself |
 | `SnugZip-…-linux-x64.tar.gz` | All others, also Arch. It installs for your user, without root |
 
 Each one also comes as `arm64`, for example for a Raspberry Pi.

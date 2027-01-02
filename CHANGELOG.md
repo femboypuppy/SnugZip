@@ -9,6 +9,7 @@ SnugZip uses [Semantic Versioning](https://semver.org). The changes of 7-Zip its
 - A warning before programs that are named like documents (`photo.jpg.exe`) are extracted.
 - New archives: the strength of the password, and a button that suggests a strong one.
 - New archives: "Check the archive afterwards".
+- Linux: a Flatpak package, as a file on the releases page.
 
 ### Changed
 - Windows: extracted files now keep the "from the internet" mark of their archive, unless you turn it off in Settings.

@@ -74,7 +74,16 @@ static const int kEntryRole = Qt::UserRole + 3;   // the number in the list of a
 // one for all windows: a window can show an archive that another one extracted
 static QTemporaryDir &temporaryRoot()
 {
-  static QTemporaryDir dir;
+  // in a Flatpak other programs do not see /tmp, but they see the cache folder
+  static const QString base = []
+  {
+    if (!qEnvironmentVariableIsSet("FLATPAK_ID"))
+      return QDir::tempPath();
+    const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    QDir().mkpath(cache);
+    return cache;
+  }();
+  static QTemporaryDir dir(base + "/SnugZip-XXXXXX");
   return dir;
 }
 
@@ -1629,8 +1638,9 @@ int main(int argc, char **argv)
   QApplication app(argc, argv);
   app.setApplicationName("SnugZip");
   app.setOrganizationName("SnugZip");
-  app.setDesktopFileName("snugzip");
-  app.setWindowIcon(QIcon::fromTheme("snugzip", QIcon(app.applicationDirPath() + "/snugzip.png")));
+  const QString id = qEnvironmentVariable("FLATPAK_ID", "snugzip");
+  app.setDesktopFileName(id);
+  app.setWindowIcon(QIcon::fromTheme(id, QIcon(app.applicationDirPath() + "/snugzip.png")));
   // next to the program in the .tar.gz, in "share" in the packages
   QString words = app.applicationDirPath() + "/Lang"; // SnugLang is next to it
   if (!QFileInfo(words).isDir())
