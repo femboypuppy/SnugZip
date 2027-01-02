@@ -228,8 +228,8 @@ Set-ItemProperty $key Accent 4 -Type DWord
 Set-ItemProperty $key Preview 1 -Type DWord
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
-# the runner sometimes opens this window of Windows on its own, and it takes the keys
-Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
+# the runners sometimes open these windows on their own, and they take the keys
+Stop-Process -Name SystemPropertiesPerformance, WindowsTerminal -Force -ErrorAction Ignore
 $p = Start-App SnugZip.exe "`"$data\backup.7z`""
 $h = $p.MainWindowHandle
 Send 'zz-'
@@ -266,7 +266,7 @@ $red = Count-Pixels "$Out\black-1-inner.png" { param($c) $c.R -gt 240 -and $c.G 
 "red pixels of the picture in the inner archive: $red" | Out-Host
 if ($red -lt 1000) { throw 'no preview in an archive inside of an archive' }
 Send '{BACKSPACE}'
-Stop-Process -Name SystemPropertiesPerformance -Force -ErrorAction Ignore
+Stop-Process -Name SystemPropertiesPerformance, WindowsTerminal -Force -ErrorAction Ignore
 Send '^f'
 Send 'todo'
 Start-Sleep 2
