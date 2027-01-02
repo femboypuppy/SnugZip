@@ -15,6 +15,7 @@ CFLAGS = $(CFLAGS) -DZ7_DEVICE_FILE
 SNUG_OBJS = \
   $O\SnugSettings.obj \
   $O\CompressSimple.obj \
+  $O\Safety.obj \
   $O\Words.obj \
   $O\Theme.obj \
 

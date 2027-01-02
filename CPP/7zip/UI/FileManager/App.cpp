@@ -805,6 +805,11 @@ void CApp::OnCopy(bool move, bool copyToSame, unsigned srcPanelIndex)
     NFile::NName::NormalizeDirPathPrefix(tempDirPrefix);
   }
 
+  #ifdef SNUGZIP
+  if (useSrcPanel && !srcPanel.IsSafeToCopy(indices, destPath))
+    return;
+  #endif
+
   CSelectedState srcSelState;
   CSelectedState destSelState;
   srcPanel.SaveSelectedState(srcSelState);

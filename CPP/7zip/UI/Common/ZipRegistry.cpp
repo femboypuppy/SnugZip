@@ -572,7 +572,8 @@ void CContextMenuInfo::Load()
   ElimDup.Val = true;
   ElimDup.Def = false;
 
-  WriteZone = (UInt32)(Int32)-1;
+  // SnugZip: files from a downloaded archive keep the "from the internet" mark (1: all of them)
+  WriteZone = 1;
 
   // a short menu by default. The user can add these items in Options
   Flags = (UInt32)(Int32)-1

@@ -2,6 +2,7 @@
 
 #include "Engine.h"
 #include "Lang.h"
+#include "Safety.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -120,6 +121,14 @@ int main(int argc, char **argv)
   // a word that only SnugZip has
   CHECK(Lang::text("&More options", "More options") == QString::fromUtf8("Mehr Optionen"));
   CHECK(Lang::text("%1 found").arg(3) == "3 gefunden");
+  CHECK(Safety::isDisguisedName("a/photo.JPG.exe") && Safety::isDisguisedName("a.pdf   .sh"));
+  CHECK(!Safety::isDisguisedName("setup.exe") && !Safety::isDisguisedName("a.tar.gz") && !Safety::isDisguisedName("x.jpg.d/run.sh"));
+  CHECK(Safety::isDisguisedName(QString("ann") + QChar(0x202E) + "gpj.exe"));
+  CHECK(Safety::isHuge(qint64(2) << 30, 1000) && !Safety::isHuge(qint64(2) << 30, 1 << 30) && !Safety::isHuge(100000, 1));
+  CHECK(Safety::passwordStrength("abc") == 0 && Safety::passwordStrength("aaaaaaaaaaaaaaaa") == 0);
+  CHECK(Safety::passwordStrength("Password123456") == 0);
+  const QString suggested = Safety::suggestPassword();
+  CHECK(suggested.size() == 16 && Safety::passwordStrength(suggested) >= 2 && suggested != Safety::suggestPassword());
   Lang::load(qEnvironmentVariable("LANG_FILES"), { "en-US" });
   CHECK(Lang::text("&Open") == "&Open");
 

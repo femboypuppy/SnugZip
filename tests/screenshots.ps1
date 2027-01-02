@@ -11,6 +11,7 @@ public static class Shot {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int command);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
   [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   static IntPtr FindList(IntPtr h) {
@@ -71,6 +72,13 @@ function Save($Name, $Hwnd) {
   Start-Sleep -Milliseconds 900
   # another window in front would be in the picture, and it would get the keys
   $front = Get-FrontProcessId
+  # the ARM runner opens a terminal on its own. Closing it would end the job on windows-2025
+  if ($front -ne $p.Id -and (Get-Process -Id $front).Name -eq 'WindowsTerminal') {
+    [Shot]::ShowWindow([Shot]::GetForegroundWindow(), 6 <# SW_MINIMIZE #>) | Out-Null
+    [Shot]::SetForegroundWindow($Hwnd) | Out-Null
+    Start-Sleep -Milliseconds 900
+    $front = Get-FrontProcessId
+  }
   if ($front -ne $p.Id) {
     if ($p.HasExited) { "the program ended with code {0:X}" -f $p.ExitCode | Out-Host }
     Get-Process | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Format-Table Id, Name, MainWindowTitle | Out-Host
@@ -291,6 +299,19 @@ Save 'black-5-add-all' $dialog
 [Shot]::GetWindowRect($dialog, [ref]$r) | Out-Null
 "height of Add to archive: $simple, with all options $($r.B - $r.T)" | Out-Host
 if ($r.B - $r.T -le $simple) { throw 'More options does not make the window bigger' }
+# a suggested password is strong, and the new archive is read back
+[Dlg]::SendMessageW([Dlg]::GetDlgItem($dialog, 14702), 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+$text = New-Object System.Text.StringBuilder 64
+[Dlg]::GetDlgItemTextW($dialog, 14701, $text, 64) | Out-Null
+"strength of the suggested password: $text" | Out-Host
+if ("$text" -notin 'Good', 'Strong') { throw "the suggested password is not strong: $text" }
+Save 'black-5-password' $dialog
+[Dlg]::SendMessageW([Dlg]::GetDlgItem($dialog, 14703), 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+[Dlg]::SendMessageW([Dlg]::GetDlgItem($dialog, 1), 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+Start-Sleep 5
+if ($p.HasExited) { throw 'the new archive was not checked' }
+Save 'black-5-checked' ([Shot]::GetForegroundWindow())
+Set-ItemProperty $key CompressCheck 0 -Type DWord
 $p.Kill(); $p.WaitForExit()
 Set-ItemProperty $key Preview 0 -Type DWord
 # the words of SnugZip in German
@@ -304,6 +325,33 @@ $text = New-Object System.Text.StringBuilder 64
 if ("$text" -notin 'Mehr Optionen', 'Weniger Optionen') { throw "the button is not in German: $text" }
 $p.Kill(); $p.WaitForExit()
 Remove-ItemProperty HKCU:\Software\SnugZip Lang
+# programs named like documents are not extracted without a "Yes"
+New-Item -ItemType Directory "$data\bad" | Out-Null
+'echo no' | Set-Content "$data\bad\photo.jpg.cmd"
+& "$Dir\7z.exe" a "$data\bad.7z" "$data\bad\photo.jpg.cmd" | Out-Null
+$p = Start-Process -PassThru "$Dir\7zG.exe" "x `"$data\bad.7z`" -o`"$data\badout`""
+Start-Sleep 4
+Set-Front $p ([Shot]::GetForegroundWindow())
+Save 'black-7-warning' ([Shot]::GetForegroundWindow())
+Send '{ENTER}' # "No" is the button that Enter presses
+if (-not $p.WaitForExit(15000)) { throw 'the warning did not close' }
+if (Test-Path "$data\badout\photo.jpg.cmd") { throw 'extracted without a yes' }
+# files keep the "from the internet" mark of their archive, also from the file manager
+New-Item -ItemType Directory "$data\marked", "$data\markout" | Out-Null
+'hello' | Set-Content "$data\marked\page.txt"
+& "$Dir\7z.exe" a "$data\marked.7z" "$data\marked\page.txt" | Out-Null
+Set-Content "$data\marked.7z" -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+$p = Start-App SnugZip.exe "`"$data\marked.7z`""
+Send 'page'
+Send '{F5}'
+Send '^a'
+Send "$data\markout\"
+Send '{ENTER}'
+Start-Sleep 3
+$mark = Get-Content "$data\markout\page.txt" -Stream Zone.Identifier -ErrorAction SilentlyContinue
+"mark of the extracted file: $mark" | Out-Host
+if ("$mark" -notmatch 'ZoneId=3') { throw 'the extracted file has no internet mark' }
+$p.Kill(); $p.WaitForExit()
 if ($namesFailed) { throw "the screen reader check failed for: $($namesFailed -join ', ')" }
 
 Remove-Item -Recurse -Force $data

@@ -1,4 +1,5 @@
 // PanelDrag.cpp
+// Modified for SnugZip, 2027-01-02. See MODIFICATIONS.md
 
 #include "StdAfx.h"
 
@@ -643,6 +644,11 @@ void CDataObject::CopyFromPanelTo_Folder()
     /* HWND oldHwnd = */ SetCapture(*Panel);
     Copy_WasCalled = true;
     Copy_HRESULT = E_FAIL;
+    #ifdef SNUGZIP
+    if (!Panel->IsSafeToCopy(Indices, options.folder))
+      Copy_HRESULT = E_ABORT;
+    else
+    #endif
     Copy_HRESULT = Panel->CopyTo(options, Indices, &Messages);
     // do we need to restore capture?
     // ReleaseCapture();
@@ -1766,6 +1772,11 @@ void CPanel::OnDrag(LPNMLISTVIEW /* nmListView */, bool isRightButton)
             options.moveMode = (effect == DROPEFFECT_MOVE);
             // we expect (DROPEFFECT_MOVE) as indicator of move operation for Drag&Drop MOVE ver 22.01.
         }
+        #ifdef SNUGZIP
+        if (!IsSafeToCopy(indices, options.folder))
+          res = E_ABORT;
+        else
+        #endif
         res = CopyTo(options, indices, &dataObjectSpec->Messages);
       }
     /*

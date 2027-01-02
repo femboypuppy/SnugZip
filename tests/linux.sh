@@ -236,6 +236,27 @@ red=$(pixels '#ff0000')
 echo 'ok preview of a protected file'
 stop
 
+# a program that is named like a document, and an archive that unpacks to far more than its size
+mkdir -p "$tmp/bad/in" "$tmp/big/in"
+echo 'echo no' > "$tmp/bad/in/photo.jpg.sh"
+truncate -s 1100M "$tmp/big/in/zeros"
+(cd "$tmp/bad/in" && "$z" a -bso0 -bsp0 ../a.7z .)
+(cd "$tmp/big/in" && "$z" a -bso0 -bsp0 -mx1 ../a.7z .)
+for case in bad big; do
+  rm -r "$tmp/$case/in"
+  start "$tmp/$case/a.7z"
+  focus 'a.7z - SnugZip$'
+  press ctrl+e
+  focus '^Extract$'
+  press Return
+  focus '^SnugZip$' # the warning. Enter means "No"
+  press Return
+  sleep 1
+  [ -z "$(find "$tmp/$case" -type f ! -name a.7z)" ] || fail "extracted without a yes: $case"
+  stop
+done
+echo 'ok a warning before a disguised program or a huge archive is extracted'
+
 tar -czf "$tmp/packed.tar.gz" -C "$tmp/src" sub
 start "$tmp/packed.tar.gz"
 focus 'packed.tar.gz - SnugZip$'

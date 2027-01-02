@@ -37,6 +37,8 @@
 #include "ExtractRes.h"
 
 #include "../SnugZip/Theme.h"
+#include "../SnugZip/CompressSimple.h"
+#include "../SnugZip/Safety.h"
 
 using namespace NWindows;
 
@@ -189,6 +191,9 @@ static int Main2()
   #endif
 
   const bool isExtractGroupCommand = options.Command.IsFromExtractGroup();
+  #ifdef SNUGZIP
+  g_ExtractCheck = NSnug::AskBeforeExtract;
+  #endif
   
   if (codecs->Formats.Size() == 0 &&
         (isExtractGroupCommand
@@ -383,6 +388,41 @@ static int Main2()
         throw CSystemException(E_FAIL);
       return NExitCode::kWarning;
     }
+    #ifdef SNUGZIP
+    if (options.ShowDialog && !options.UpdateOptions.EMailMode && NSnug::IsCheckAfterCompress())
+    {
+      // read the new archive back, and say if it is damaged
+      UString path = options.UpdateOptions.ArchivePath.GetFinalPath();
+      if (!options.UpdateOptions.VolumesSizes.IsEmpty())
+        path = options.UpdateOptions.ArchivePath.GetFinalVolPath() + L".001";
+      UStringVector paths, fullPaths;
+      paths.Add(path);
+      fullPaths.Add(path);
+      NWildcard::CCensor censor;
+      censor.AddPreItem_Wildcard();
+      censor.AddPathsToCensor(NWildcard::k_RelatPath);
+      CExtractCallbackImp *ecs = new CExtractCallbackImp;
+      CMyComPtr<IFolderArchiveExtractCallback> extractCallback = ecs;
+      ecs->PasswordIsDefined = callback.PasswordIsDefined;
+      ecs->Password = callback.Password;
+      ecs->Init();
+      CExtractOptions eo;
+      eo.TestMode = true;
+      CObjectVector<COpenType> autoFormat;
+      CIntVector noFormats;
+      bool testMessageWasDisplayed = false;
+      const HRESULT testResult = ExtractGUI(codecs, autoFormat, noFormats, paths, fullPaths,
+          censor.Pairs.Front().Head, eo, NULL, false, testMessageWasDisplayed, ecs);
+      if (testResult != S_OK)
+      {
+        if (testResult != E_ABORT && testMessageWasDisplayed)
+          return NExitCode::kFatalError;
+        throw CSystemException(testResult);
+      }
+      if (!ecs->IsOK())
+        return NExitCode::kFatalError;
+    }
+    #endif
   }
   else if (options.Command.CommandType == NCommandType::kHash)
   {

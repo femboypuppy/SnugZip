@@ -19,6 +19,7 @@ SNUG_OBJS = \
   $O\ModernMenu.obj \
   $O\PreviewPane.obj \
   $O\PreviewPdf.obj \
+  $O\Safety.obj \
   $O\SettingsSheet.obj \
   $O\SizeUnits.obj \
   $O\SnugSettings.obj \
