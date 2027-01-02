@@ -230,7 +230,7 @@ jobs:
           Stop-Process -Name WWAHost -Force -ErrorAction Ignore
           tests\screenshots.ps1 -Dir portable -Out screenshots
       - name: TEMP pictures in the log
-        if: always() && matrix.runner == 'windows-2025'
+        if: always() && matrix.os == 'windows-2025'
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
