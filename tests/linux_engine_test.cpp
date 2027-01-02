@@ -117,6 +117,9 @@ int main(int argc, char **argv)
   CHECK(Lang::text("Add") == QString::fromUtf8("Hinzufügen"));
   CHECK(Lang::text("Format:", "Archive &format:").endsWith(':') && !Lang::text("Format:", "Archive &format:").contains('&'));
   CHECK(Lang::text("Open &recent") == "Open &recent");
+  // a word that only SnugZip has
+  CHECK(Lang::text("&More options", "More options") == QString::fromUtf8("Mehr Optionen"));
+  CHECK(Lang::text("%1 found").arg(3) == "3 gefunden");
   Lang::load(qEnvironmentVariable("LANG_FILES"), { "en-US" });
   CHECK(Lang::text("&Open") == "&Open");
 

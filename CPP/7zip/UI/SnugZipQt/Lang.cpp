@@ -50,6 +50,7 @@ static QString plain(QString s)
 void load(const QString &folder, const QStringList &languages)
 {
   g_Words.clear();
+  QString chosen;
   const QHash<int, QString> english = read(folder + "/en.ttt");
   QHash<int, QString> other;
   for (QString language : languages)
@@ -64,8 +65,22 @@ void load(const QString &folder, const QStringList &languages)
     if (other.isEmpty())
       other = read(folder + '/' + language.section('-', 0, 0) + ".txt");
     if (!other.isEmpty())
+    {
+      chosen = language;
       break;
+    }
   }
+  // the words that only SnugZip has, as lines "English=translation". They go first
+  QFile own(folder + "/../SnugLang/" + chosen + ".txt");
+  if (!QFile::exists(own.fileName()))
+    own.setFileName(folder + "/../SnugLang/" + chosen.section('-', 0, 0) + ".txt");
+  if (!chosen.isEmpty() && own.open(QIODevice::ReadOnly))
+    for (const QString &line : QString::fromUtf8(own.readAll()).split('\n'))
+    {
+      const int equals = line.indexOf('=');
+      if (equals > 0 && !line.startsWith(';'))
+        g_Words.insert(plain(line.left(equals)).toLower(), line.mid(equals + 1).trimmed());
+    }
   QList<int> ids = english.keys();
   std::sort(ids.begin(), ids.end());
   for (const int id : ids)

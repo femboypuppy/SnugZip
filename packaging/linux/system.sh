@@ -20,5 +20,6 @@ put dolphin-compress.desktop usr/share/kio/servicemenus/snugzip-compress.desktop
 put snugzip-nautilus.py usr/share/nautilus-python/extensions/snugzip.py 644
 install -Dm644 "$src/assets/logo.png" "$root/usr/share/icons/hicolor/256x256/apps/snugzip.png"
 install -Dm644 -t "$root/usr/share/snugzip/Lang" "$src"/packaging/Lang/*
+install -Dm644 -t "$root/usr/share/snugzip/SnugLang" "$src"/packaging/SnugLang/*
 install -Dm644 -t "$root/usr/share/licenses/snugzip" \
   "$src/LICENSE" "$src/THIRD_PARTY_NOTICES.md" "$src/DOC/copying.txt" "$src/DOC/unRarLicense.txt"

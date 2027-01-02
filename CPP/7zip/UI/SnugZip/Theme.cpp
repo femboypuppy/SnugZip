@@ -787,6 +787,11 @@ static BOOL CALLBACK ThemeChildProc(HWND hwnd, LPARAM)
   return TRUE;
 }
 
+bool EditColors(WPARAM wParam, LPARAM lParam, LRESULT &result)
+{
+  return OnCtlColor(WM_CTLCOLOREDIT, wParam, lParam, result);
+}
+
 void ThemeWindow(HWND hwnd)
 {
   Init();

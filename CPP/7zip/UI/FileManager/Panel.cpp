@@ -29,6 +29,7 @@
 
 #include "../SnugZip/Theme.h"
 #include "../SnugZip/resource.h"
+#include "../SnugZip/Words.h"
 
 #include "App.h"
 #include "ExtractCallback.h"
@@ -41,6 +42,55 @@
 #include "PropertyNameRes.h"
 
 #ifdef SNUGZIP
+static const UINT_PTR kSearchTimer = 1;
+
+// Enter searches at once, Esc empties the box, and both Down and Tab go to the files
+static LRESULT CALLBACK SearchBoxProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data)
+{
+  CPanel *panel = (CPanel *)data;
+  switch (message)
+  {
+    case WM_TIMER:
+      ::KillTimer(hwnd, kSearchTimer);
+      panel->ApplySearch();
+      return 0;
+    case WM_KEYDOWN:
+      if (wParam == VK_ESCAPE || wParam == VK_RETURN || wParam == VK_DOWN || wParam == VK_TAB)
+      {
+        if (wParam == VK_ESCAPE)
+          ::SetWindowTextW(hwnd, L"");
+        ::KillTimer(hwnd, kSearchTimer);
+        panel->ApplySearch();
+        if (wParam != VK_RETURN)
+          panel->SetFocusToList();
+        return 0;
+      }
+      break;
+    case WM_CHAR: // no beep for these keys
+      if (wParam == VK_ESCAPE || wParam == VK_RETURN || wParam == VK_TAB)
+        return 0;
+      break;
+    case WM_NCDESTROY:
+      ::RemoveWindowSubclass(hwnd, SearchBoxProc, id);
+      break;
+  }
+  return ::DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+void CPanel::UpdateSearchBox()
+{
+  const bool show = IsArcFolder();
+  if (_search.IsEmpty() && _searchFolder != _currentFolderPrefix && ::GetWindowTextLengthW(_searchBox) != 0
+      && ::GetFocus() != _searchBox)
+    ::SetWindowTextW(_searchBox, L""); // the search ended with its folder
+  if (show == ((::GetWindowLongPtrW(_searchBox, GWL_STYLE) & WS_VISIBLE) != 0))
+    return;
+  ::ShowWindow(_searchBox, show ? SW_SHOWNA : SW_HIDE);
+  RECT rect;
+  ::GetClientRect(*this, &rect);
+  ChangeWindowSize(rect.right, rect.bottom);
+}
+
 // the list and the address box have no label, so a screen reader gets their names here
 // no library of the build has these two GUIDs
 static const GUID k_AccPropServices = { 0xB5F8350B, 0x0548, 0x48B1, { 0xA6, 0xEE, 0x88, 0xBD, 0x00, 0xB4, 0xA5, 0xE7 } };
@@ -141,6 +191,12 @@ HRESULT CPanel::Create(HWND mainWindow, HWND parentWindow, UINT id,
 LRESULT CPanel::OnMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
   // g_NumMessages++;
+  #ifdef SNUGZIP
+  // without this the search box stays white in the dark theme
+  LRESULT colors;
+  if (message == WM_CTLCOLOREDIT && (HWND)lParam == _searchBox && NSnug::EditColors(wParam, lParam, colors))
+    return colors;
+  #endif
   switch (message)
   {
     case kShiftSelectMessage:
@@ -518,6 +574,21 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
   SetAccessibleName((HWND)_headerComboBox.SendMsg(CBEM_GETEDITCONTROL), L"Address");
   #endif
 
+  #ifdef SNUGZIP
+  _searchBox = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL,
+      0, 0, 0, 0, *this, (HMENU)(UINT_PTR)(_baseID + 5), g_hInstance, NULL);
+  ::SendMessageW(_searchBox, WM_SETFONT, ::SendMessageW(_headerComboBox, WM_GETFONT, 0, 0), FALSE);
+  ::SendMessageW(_searchBox, EM_SETLIMITTEXT, 255, 0);
+  {
+    UString hint = NSnug::Tr("Search");
+    SetAccessibleName(_searchBox, hint);
+    hint += " (Ctrl+F)";
+    ::SendMessageW(_searchBox, EM_SETCUEBANNER, TRUE, (LPARAM)(const wchar_t *)hint);
+  }
+  ::SetWindowSubclass(_searchBox, SearchBoxProc, 1, (DWORD_PTR)this);
+  NSnug::ThemeWindow(_searchBox);
+  #endif
+
   _statusBar.Create(WS_CHILD | WS_VISIBLE, L"Status", (*this), _statusBarID);
   // _statusBar2.Create(WS_CHILD | WS_VISIBLE, L"Status", (*this), _statusBarID + 1);
 
@@ -570,8 +641,18 @@ void CPanel::ChangeWindowSize(int xSize, int ySize)
     const int comboX = margin + buttonSize + margin;
     _headerToolBar.Move(margin, (kHeaderSize - buttonSize) / 2, buttonSize, buttonSize);
     // the height includes the drop-down list
+    int comboEnd = xSize - margin;
+    #ifdef SNUGZIP
+    if (::GetWindowLongPtrW(_searchBox, GWL_STYLE) & WS_VISIBLE)
+    {
+      const int width = MyMin(NSnug::Scale(220), MyMax(xSize / 3, 0));
+      comboEnd -= width;
+      ::MoveWindow(_searchBox, comboEnd, (kHeaderSize - comboHeight) / 2, width, comboHeight, TRUE);
+      comboEnd -= margin;
+    }
+    #endif
     _headerComboBox.Move(comboX, (kHeaderSize - comboHeight) / 2,
-        MyMax(xSize - comboX - margin, 0), comboHeight + NSnug::Scale(400));
+        MyMax(comboEnd - comboX, 0), comboHeight + NSnug::Scale(400));
   }
   _listView.Move(0, kHeaderSize, xSize, yListViewSize);
   _statusBar.Move(0, kHeaderSize + yListViewSize, xSize, kStatusBarSize);
@@ -666,6 +747,15 @@ bool CPanel::OnCommand(unsigned code, unsigned itemID, LPARAM lParam, LRESULT &r
     return true;
   }
   */
+  #ifdef SNUGZIP
+  if (_searchBox && itemID == _baseID + 5)
+  {
+    if (code == EN_CHANGE) // not for every letter: a big archive takes a moment
+      ::SetTimer(_searchBox, kSearchTimer, 300, NULL);
+    result = 0;
+    return true;
+  }
+  #endif
   if (itemID == _comboBoxID)
   {
     if (OnComboBoxCommand(code, lParam, result))

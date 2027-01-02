@@ -260,7 +260,9 @@ Window::Window()
 {
   setAttribute(Qt::WA_DeleteOnClose);
   setAcceptDrops(true);
-  resize(QSettings().value("size", QSize(1050, 620)).toSize());
+  // size, place and "maximized". "size" is from older versions
+  if (!restoreGeometry(QSettings().value("geometry").toByteArray()))
+    resize(QSettings().value("size", QSize(1050, 620)).toSize());
 
   _list = new Tree;
   _list->drag = [this] { dragOut(); };
@@ -273,8 +275,15 @@ Window::Window()
   _list->sortByColumn(kName, Qt::AscendingOrder);
   _list->header()->setStretchLastSection(false);
   _list->header()->setSectionResizeMode(kName, QHeaderView::Stretch);
+  // widths and order of the columns as they were left
+  const QByteArray columns = QSettings().value("columns").toByteArray();
   for (const int column : { kSize, kPacked, kModified })
-    _list->header()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    _list->header()->setSectionResizeMode(column, QHeaderView::Interactive);
+  _list->header()->resizeSection(kSize, 100);
+  _list->header()->resizeSection(kPacked, 120);
+  _list->header()->resizeSection(kModified, 150);
+  if (_list->header()->restoreState(columns))
+    _list->sortByColumn(_list->header()->sortIndicatorSection(), _list->header()->sortIndicatorOrder());
   _list->header()->setContextMenuPolicy(Qt::CustomContextMenu);
   connect(_list->header(), &QWidget::customContextMenuRequested, this, [this](const QPoint &p) { sizeMenu(p); });
   connect(_list, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item) { activate(item); });
@@ -398,8 +407,8 @@ Window::Window()
   space->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
   bar->addWidget(space);
   _search = new QLineEdit;
-  _search->setPlaceholderText("Search in the archive (Ctrl+F)");
-  _search->setAccessibleName("Search in the archive");
+  _search->setPlaceholderText(text("Search in the archive") + " (Ctrl+F)");
+  _search->setAccessibleName(text("Search in the archive"));
   _search->setClearButtonEnabled(true);
   _search->setMaximumWidth(260);
   bar->addWidget(_search);
@@ -455,7 +464,7 @@ void Window::search(const QString &words)
   int found = 0;
   for (int i = 0; i < _list->topLevelItemCount(); i++)
     found += filterTree(_list->topLevelItem(i), words, false);
-  statusBar()->showMessage(words.isEmpty() ? itemCount(_count) : QString("%1 found").arg(found));
+  statusBar()->showMessage(words.isEmpty() ? itemCount(_count) : text("%1 found").arg(found));
 }
 
 
@@ -506,18 +515,18 @@ static void applyColors()
 
 void Window::colorMenu(QMenu *view)
 {
-  QMenu *menu = view->addMenu("&Accent color");
+  QMenu *menu = view->addMenu(text("&Accent color", "Accent color"));
   auto *group = new QActionGroup(menu);
   for (int i = 0; i <= int(std::size(kAccents)); i++)
   {
-    QAction *a = menu->addAction(i ? kAccents[i - 1].name : "Color of the system");
+    QAction *a = menu->addAction(text(i ? kAccents[i - 1].name : "Color of the system"));
     a->setCheckable(true);
     group->addAction(a);
     connect(a, &QAction::triggered, this, [i] { QSettings().setValue("colors/accent", i); applyColors(); });
   }
   connect(menu, &QMenu::aboutToShow, this, [group]
       { group->actions().value(QSettings().value("colors/accent", 0).toInt(), group->actions()[0])->setChecked(true); });
-  QAction *black = view->addAction("Pure &black background");
+  QAction *black = view->addAction(text("Pure &black background", "Pure black background"));
   black->setCheckable(true);
   black->setChecked(QSettings().value("colors/black", false).toBool());
   connect(black, &QAction::toggled, this, [](bool on) { QSettings().setValue("colors/black", on); applyColors(); });
@@ -1070,7 +1079,8 @@ void Window::closeEvent(QCloseEvent *event)
   }
   saveChangedFiles();
   _preview->clear(); // stops sound, and deletes its temporary files
-  QSettings().setValue("size", size());
+  QSettings().setValue("geometry", saveGeometry());
+  QSettings().setValue("columns", _list->header()->saveState());
   QSettings().setValue("split", _split->saveState());
   event->accept();
 }
@@ -1278,7 +1288,7 @@ void Window::create(const QStringList &files)
   auto *show = new QCheckBox(text("Show password", "&Show password"));
   form->addRow(show);
   // what most people do not need to change is behind a button
-  auto *more = new QPushButton("&More options");
+  auto *more = new QPushButton(text("&More options", "More options"));
   more->setCheckable(true);
   more->setAutoDefault(false);
   form->addRow(more);
@@ -1532,7 +1542,7 @@ int main(int argc, char **argv)
   app.setDesktopFileName("snugzip");
   app.setWindowIcon(QIcon::fromTheme("snugzip", QIcon(app.applicationDirPath() + "/snugzip.png")));
   // next to the program in the .tar.gz, in "share" in the packages
-  QString words = app.applicationDirPath() + "/Lang";
+  QString words = app.applicationDirPath() + "/Lang"; // SnugLang is next to it
   if (!QFileInfo(words).isDir())
     words = app.applicationDirPath() + "/../share/snugzip/Lang";
   Lang::load(words, QLocale::system().uiLanguages());

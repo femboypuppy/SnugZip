@@ -812,15 +812,25 @@ void CPanel::UpdatePreview()
       item.Size = GetItemSize(index);
       if (IsFSFolder())
         item.Path = GetFsPath() + relPath;
-      else if (IsArcFolder() && !_parentFolders.IsEmpty() && !_parentFolders.Back().IsVirtual)
+      else if (IsArcFolder() && !_parentFolders.IsEmpty())
       {
-        // an archive on the disk. Not one that is only in memory, inside of another one
-        const CFolderLink &link = _parentFolders.Back();
-        item.Archive = fs2us(link.FilePath);
+        // the last archive that is a file on the disk. The ones after it are only in memory
+        unsigned first = _parentFolders.Size() - 1;
+        while (first != 0 && _parentFolders[first].IsVirtual)
+          first--;
+        item.Archive = fs2us(_parentFolders[first].FilePath);
+        for (unsigned i = first; i < _parentFolders.Size(); i++)
+        {
+          const CFolderLink &link = _parentFolders[i];
+          if (i != first && link.ParentFolder)
+            item.Inner.Add(GetFolderPath(link.ParentFolder) + link.RelPath);
+          if (link.UsePassword)
+            item.Encrypted = true;
+        }
         item.Path = GetFolderPath(_folder) + relPath;
         NCOM::CPropVariant prop;
-        item.Encrypted = link.UsePassword
-            || (_folder->GetProperty(index, kpidEncrypted, &prop) == S_OK && prop.vt == VT_BOOL && VARIANT_BOOLToBool(prop.boolVal));
+        if (_folder->GetProperty(index, kpidEncrypted, &prop) == S_OK && prop.vt == VT_BOOL && VARIANT_BOOLToBool(prop.boolVal))
+          item.Encrypted = true;
       }
       else
         item.Name.Empty();
