@@ -41,6 +41,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStorageInfo>
 #include <QShortcut>
 #include <QSplitter>
