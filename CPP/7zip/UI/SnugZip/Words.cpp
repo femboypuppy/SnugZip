@@ -54,10 +54,15 @@ static void Load()
     return;
   if (language.IsEmpty())
   {
-    wchar_t name[LOCALE_NAME_MAX_LENGTH];
-    if (!::LCIDToLocaleName(MAKELCID(::GetUserDefaultUILanguage(), SORT_DEFAULT), name, LOCALE_NAME_MAX_LENGTH, 0))
+    // "de", "AT". LCIDToLocaleName() is not there in all builds of 7-Zip
+    const LCID lcid = MAKELCID(::GetUserDefaultUILanguage(), SORT_DEFAULT);
+    wchar_t name[16], country[16];
+    if (!::GetLocaleInfoW(lcid, LOCALE_SISO639LANGNAME, name, 16)
+        || !::GetLocaleInfoW(lcid, LOCALE_SISO3166CTRYNAME, country, 16))
       return;
     language = name;
+    language.Add_Minus();
+    language += country;
   }
   language.MakeLower_Ascii();
   if (language.IsPrefixedBy_Ascii_NoCase("zh"))
