@@ -46,8 +46,11 @@ bool CAppearancePage::OnInit()
     _accent.AddString(Tr(kColors[i]));
   {
     UString s = Tr("Accent color");
-    s.Add_Colon();
-    SetItemText(IDT_SNUG_ACCENT, s);
+    if (s != L"Accent color") // the English label in the dialog has an Alt key
+    {
+      s.Add_Colon();
+      SetItemText(IDT_SNUG_ACCENT, s);
+    }
   }
   _accent.SetCurSel(st.Accent);
 
