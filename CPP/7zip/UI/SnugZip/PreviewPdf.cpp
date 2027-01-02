@@ -2,6 +2,11 @@
 
 #include "StdAfx.h"
 
+// the headers of Windows Runtime raise it, and every warning stops the build
+#ifdef _MSC_VER
+#pragma warning(disable : 5204)
+#endif
+
 #include <roapi.h>
 #include <shcore.h>
 #include <windows.data.pdf.h>
