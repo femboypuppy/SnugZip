@@ -40,6 +40,7 @@ struct CControl { HWND Window; RECT Rect; };
 struct CSimple
 {
   bool Expert;
+  bool Suggested;                 // "Suggest" has shown the password
   CRecordVector<CControl> Moved;  // with the places of the full dialog
   CRecordVector<HWND> Hidden;
   int Width, Height;              // of the full window
@@ -85,7 +86,8 @@ static void SaveFlag(LPCTSTR name, bool value)
 
 bool IsCheckAfterCompress() { return LoadFlag(kCheck); }
 
-static void ShowStrength(HWND dialog)
+// what follows the other controls: the strength, and which new controls can be used
+static void Update(HWND dialog)
 {
   wchar_t password[256];
   ::GetDlgItemTextW(dialog, IDE_COMPRESS_PASSWORD1, password, Z7_ARRAY_SIZE(password));
@@ -99,6 +101,10 @@ static void ShowStrength(HWND dialog)
     ::SetDlgItemTextW(dialog, kStrengthId, s);
   // no password for "tar"
   ::EnableWindow(::GetDlgItem(dialog, kSuggestId), ::IsWindowEnabled(::GetDlgItem(dialog, IDE_COMPRESS_PASSWORD1)));
+  // "Delete files after compression" removes them at once, before a check could find a damaged archive
+  const bool canCheck = ::IsDlgButtonChecked(dialog, IDX_COMPRESS_DEL) != BST_CHECKED;
+  ::CheckDlgButton(dialog, kCheckId, canCheck && IsCheckAfterCompress() ? BST_CHECKED : BST_UNCHECKED);
+  ::EnableWindow(::GetDlgItem(dialog, kCheckId), canCheck);
 }
 
 static void Suggest(HWND dialog)
@@ -135,7 +141,8 @@ static void AddControls(HWND dialog)
   const int split = r.left + (r.right - r.left) * 2 / 3;
   Place(label, r.left, r.top, split - r.left, r.bottom - r.top);
   r.left = split;
-  Add(dialog, L"STATIC", L"", SS_RIGHT, kStrengthId, label, r);
+  // before the label in the order: a screen reader names the password box after the text before it
+  Add(dialog, L"STATIC", L"", SS_RIGHT, kStrengthId, ::GetWindow(label, GW_HWNDPREV), r);
 
   r = GetPlace(dialog, show);
   const int middle = r.left + (r.right - r.left) / 2;
@@ -149,8 +156,7 @@ static void AddControls(HWND dialog)
   const int height = r.bottom - r.top;
   r.top = r.bottom + Scale(20);
   r.bottom = r.top + height;
-  const HWND check = Add(dialog, L"BUTTON", Tr("Check the archive afterwards"), WS_TABSTOP | BS_AUTOCHECKBOX, kCheckId, names, r);
-  ::SendMessageW(check, BM_SETCHECK, IsCheckAfterCompress() ? BST_CHECKED : BST_UNCHECKED, 0);
+  Add(dialog, L"BUTTON", Tr("Check the archive afterwards"), WS_TABSTOP | BS_AUTOCHECKBOX, kCheckId, names, r);
 }
 
 // hides what the simple dialog does not show. Upstream code can show some of it again
@@ -257,7 +263,17 @@ static LRESULT CALLBACK DialogProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
   if (message == WM_COMMAND && LOWORD(wParam) == kSuggestId && HIWORD(wParam) == BN_CLICKED)
   {
     Suggest(hwnd);
+    s->Suggested = true;
     return 0;
+  }
+  // 7-Zip remembers "Show Password". It must not stay on only because of "Suggest"
+  if (message == WM_COMMAND && LOWORD(wParam) == IDOK && s->Suggested
+      && ::IsDlgButtonChecked(hwnd, IDX_PASSWORD_SHOW) == BST_CHECKED)
+  {
+    wchar_t password[256];
+    ::GetDlgItemTextW(hwnd, IDE_COMPRESS_PASSWORD1, password, Z7_ARRAY_SIZE(password));
+    ::SetDlgItemTextW(hwnd, IDE_COMPRESS_PASSWORD2, password);
+    ::SendMessageW(::GetDlgItem(hwnd, IDX_PASSWORD_SHOW), BM_CLICK, 0, 0);
   }
   if (message == WM_COMMAND && LOWORD(wParam) == kCheckId && HIWORD(wParam) == BN_CLICKED)
   {
@@ -277,7 +293,7 @@ static LRESULT CALLBACK DialogProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
   if (message == WM_COMMAND && !s->Expert)
     HideExpert(hwnd, *s);
   if (message == WM_COMMAND)
-    ShowStrength(hwnd);
+    Update(hwnd);
   return res;
 }
 
@@ -285,6 +301,7 @@ void SimpleCompressDialog(HWND dialog)
 {
   CSimple *s = new CSimple;
   s->Expert = LoadFlag(kExpert);
+  s->Suggested = false;
   RECT window;
   ::GetWindowRect(dialog, &window);
   s->Width = window.right - window.left;
@@ -313,7 +330,7 @@ void SimpleCompressDialog(HWND dialog)
   }
   ::SetWindowSubclass(dialog, DialogProc, 1, (DWORD_PTR)s);
   Apply(dialog, *s);
-  ShowStrength(dialog);
+  Update(dialog);
 }
 
 }

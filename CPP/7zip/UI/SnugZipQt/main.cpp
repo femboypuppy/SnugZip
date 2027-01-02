@@ -1003,7 +1003,8 @@ void Window::dragOut()
     return;
   if (selected != _dragged)
   {
-    if (!hasRightPassword())
+    // a question takes the mouse away, and then the user drags again
+    if (!isSafeToExtract(selected, temporaryRoot().path()) || !hasRightPassword())
       return;
     const QString root = temporaryFolder();
     QStringList names = { _source };
@@ -1109,11 +1110,30 @@ bool Window::isSafeToExtract(const QStringList &selected, const QString &folder)
   }
   const auto ask = [this](const QString &question)
   {
-    QMessageBox box(QMessageBox::Warning, "SnugZip", question + "\n\n" + text("Extract it anyway?"),
-        QMessageBox::Yes | QMessageBox::No, this);
-    box.setDefaultButton(QMessageBox::No);
-    box.setTextFormat(Qt::PlainText); // the names come from the archive
-    return box.exec() == QMessageBox::Yes;
+    // not QMessageBox: with the theme of Plasma, Enter did not press the button that was set for it
+    QDialog box(this);
+    box.setWindowTitle("SnugZip");
+    auto *icon = new QLabel;
+    icon->setPixmap(box.style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(48, 48));
+    auto *label = new QLabel(question + "\n\n" + text("Extract it anyway?"));
+    label->setTextFormat(Qt::PlainText); // the names come from the archive
+    label->setWordWrap(true);
+    label->setMinimumWidth(360);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Yes | QDialogButtonBox::No);
+    buttons->button(QDialogButtonBox::Yes)->setAutoDefault(false); // Enter never means "Yes"
+    buttons->button(QDialogButtonBox::No)->setDefault(true);
+    connect(buttons, &QDialogButtonBox::clicked, &box, [&box, buttons](QAbstractButton *button)
+    {
+      box.done(buttons->standardButton(button) == QDialogButtonBox::Yes ? QDialog::Accepted : QDialog::Rejected);
+    });
+    auto *row = new QHBoxLayout;
+    row->addWidget(icon, 0, Qt::AlignTop);
+    row->addWidget(label, 1);
+    auto *layout = new QVBoxLayout(&box);
+    layout->addLayout(row);
+    layout->addWidget(buttons);
+    buttons->button(QDialogButtonBox::No)->setFocus();
+    return box.exec() == QDialog::Accepted;
   };
   // the folder may not be there yet
   QFileInfo there(folder);

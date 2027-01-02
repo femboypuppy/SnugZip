@@ -329,7 +329,7 @@ Remove-ItemProperty HKCU:\Software\SnugZip Lang
 New-Item -ItemType Directory "$data\bad" | Out-Null
 'echo no' | Set-Content "$data\bad\photo.jpg.cmd"
 & "$Dir\7z.exe" a "$data\bad.7z" "$data\bad\photo.jpg.cmd" | Out-Null
-$p = Start-Process -PassThru "$Dir\7zG.exe" "x `"$data\bad.7z`" -o`"$data\badout`""
+$p = Start-Process -PassThru "$Dir\SnugZipG.exe" "x `"$data\bad.7z`" -o`"$data\badout`""
 Start-Sleep 4
 Set-Front $p ([Shot]::GetForegroundWindow())
 Save 'black-7-warning' ([Shot]::GetForegroundWindow())
@@ -345,7 +345,7 @@ $p = Start-App SnugZip.exe "`"$data\marked.7z`""
 Send 'page'
 Send '{F5}'
 Send '^a'
-Send "$data\markout\"
+Send ("$data\markout\" -replace '[+^%~(){}\[\]]', '{$0}') # these mean other keys
 Send '{ENTER}'
 Start-Sleep 3
 $mark = Get-Content "$data\markout\page.txt" -Stream Zone.Identifier -ErrorAction SilentlyContinue

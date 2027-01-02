@@ -389,7 +389,8 @@ static int Main2()
       return NExitCode::kWarning;
     }
     #ifdef SNUGZIP
-    if (options.ShowDialog && !options.UpdateOptions.EMailMode && NSnug::IsCheckAfterCompress())
+    if (options.ShowDialog && !options.UpdateOptions.EMailMode && !options.UpdateOptions.DeleteAfterCompressing
+        && NSnug::IsCheckAfterCompress())
     {
       // read the new archive back, and say if it is damaged
       UString path = options.UpdateOptions.ArchivePath.GetFinalPath();

@@ -7,6 +7,7 @@
 #include "../../../Common/Defs.h"
 
 #include "Safety.h"
+#include "Theme.h"
 #include "Words.h"
 
 namespace NSnug {
@@ -64,13 +65,12 @@ static UInt64 FreeSpace(const wchar_t *folder)
     if (slash < 0)
       return (UInt64)(Int64)-1;
     path.DeleteFrom((unsigned)slash + 1);
-    if (path.Len() == (unsigned)slash + 1 && slash <= 2)
-      return (UInt64)(Int64)-1;
   }
 }
 
 static bool Ask(const UString &text)
 {
+  ThemeCurrentThread(); // 7zG asks from a thread of its own
   return ::MessageBoxW(NULL, text, L"SnugZip",
       MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING | MB_SETFOREGROUND | MB_TASKMODAL) == IDYES;
 }
